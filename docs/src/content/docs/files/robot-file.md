@@ -74,7 +74,7 @@ Read by `RobotFile`.
 | `maxAngularRadPerSec` | rad/s | no cap | Spin rate cap for the planned heading |
 | `maxAngularRadPerSecSquared` | rad/s² | no cap | Spin acceleration cap |
 
-- **With no spin caps set**, the plan has no spin cap of its own. The follower still applies 540 degrees per second and 720 degrees per second squared to what it commands.
+- **With no spin caps set**, the plan and the follower both use 540 degrees per second and 720 degrees per second squared. The plan turns at `tractionShare` of the acceleration cap.
 - **With `maxAngularRadPerSecSquared` set**, the plan turns at `tractionShare` of it and the follower is held to the full value.
 - **The default free speed at the wheel** is 4.56 m/s, with the default motor, gearing and wheel.
 

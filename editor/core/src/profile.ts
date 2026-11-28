@@ -8,6 +8,7 @@ import {
   brakeAccelMetersPerSecondSquared,
   driveAccelMetersPerSecondSquared,
   plannedSpinAccelRadPerSecSquared,
+  spinCapRadPerSec,
   tractionMetersPerSecondSquared,
   spinLeverMeters,
   wheelSpeedCapMetersPerSecond,
@@ -116,7 +117,7 @@ export class VelocityProfile {
     const lever = spinLeverMeters(robot);
     const moduleRadius = robot.moduleRadiusMeters;
     const wheelCap = wheelSpeedCapMetersPerSecond(robot);
-    const spinCap = robot.maxAngularRadPerSec;
+    const spinCap = spinCapRadPerSec(robot);
     const spinAccelCap = plannedSpinAccelRadPerSecSquared(robot);
 
     const budget = new Budget(robot, nodes);

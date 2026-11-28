@@ -124,9 +124,8 @@ export interface Scene {
 
 /**
  * The robot a new project in the editor starts with (editor/app/src/model/project.ts, DEFAULT_ROBOT_SETTINGS):
- * the library's default plus a stator limit and a spin acceleration cap. The cap matters. With none in the
- * robot file the plan assumes the robot can stop a spin at once, while the follower's limiter allows 720°/s²,
- * and a turn that finishes at the end of a path swings about 28° past and comes back.
+ * the library's default plus a stator limit and a spin acceleration cap, so the animations show what a
+ * student's first project does.
  */
 const ROBOT: RobotConfig = { ...DEFAULT_ROBOT, statorCurrentLimitAmps: 150.0, maxAngularRadPerSecSquared: 12.0 };
 const BUMPERS: [number, number] = [DEFAULT_PLANNER.bumperLengthMeters, DEFAULT_PLANNER.bumperWidthMeters];

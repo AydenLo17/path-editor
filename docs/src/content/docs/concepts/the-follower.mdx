@@ -84,7 +84,7 @@ public and cannot be changed from robot code.
 | `GOAL_MOVE_METERS`, `GOAL_MOVE_RADIANS` | 0.02 m, 2° | A bound goal that moves this far re-plans the rest of the path. |
 | `MIN_TAIL_METERS` | 0.15 m | Within 0.3 m plus this of the goal, no re-plan: the finish handles it. |
 
-The spin limits come from the robot file, or are 540°/s and 720°/s² when the file leaves them out.
+The spin limits come from the robot file, or are 540°/s and 720°/s² when the file leaves them out. The plan is built to the same limits, so it never asks for a spin the limiter refuses.
 
 ## What it does not do
 

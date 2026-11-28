@@ -10,6 +10,8 @@ import { javaHypot } from "./jmath.ts";
 import { PURE_ROTATION_METERS, Path, eventMeters, type PathSample } from "./path.ts";
 import {
   driveAccelMetersPerSecondSquared,
+  spinAccelCapRadPerSecSquared,
+  spinCapRadPerSec,
   spinLeverMeters,
   tractionMetersPerSecondSquared,
   type RobotConfig,
@@ -51,14 +53,12 @@ export function followerConfig(robot: RobotConfig, options: Partial<Omit<Followe
 
 /** The spin cap: the robot's, or 540°/s (FollowerConfig.maxOmegaRadPerSec). */
 export function maxOmega(cfg: FollowerConfig): number {
-  const cap = cfg.robot.maxAngularRadPerSec;
-  return Number.isFinite(cap) ? cap : 540.0 * DEG;
+  return spinCapRadPerSec(cfg.robot);
 }
 
 /** The spin acceleration cap: the robot's, or 720°/s² (FollowerConfig.maxAlphaRadPerSecSquared). */
 export function maxAlpha(cfg: FollowerConfig): number {
-  const cap = cfg.robot.maxAngularRadPerSecSquared;
-  return Number.isFinite(cap) ? cap : 720.0 * DEG;
+  return spinAccelCapRadPerSecSquared(cfg.robot);
 }
 
 /** The stopping law's deceleration: the set one, or the robot's traction limit (FollowerConfig.brakeDecel). */

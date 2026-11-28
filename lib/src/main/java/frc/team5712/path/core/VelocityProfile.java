@@ -174,7 +174,7 @@ public final class VelocityProfile {
     double lever = robot.spinLeverMeters();
     double moduleRadius = robot.moduleRadiusMeters();
     double wheelCap = robot.wheelSpeedCapMetersPerSecond();
-    double spinCap = robot.maxAngularRadPerSec();
+    double spinCap = robot.spinCapRadPerSec();
     double spinAccelCap = robot.plannedSpinAccelRadPerSecSquared();
 
     // Per grid point: |κ|, |θ'|, |θ''|, the speed ceiling and the acceleration cap

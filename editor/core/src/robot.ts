@@ -122,9 +122,24 @@ export function wheelSlipOnsetMetersPerSecondSquared(r: RobotConfig): number {
   return gripMetersPerSecondSquared(r) / (1.0 + (r.frictionCoefficient * r.centerOfMassHeightMeters) / tipDistanceInUseMeters(r));
 }
 
-/** The spin acceleration the plan uses: tractionShare of the cap, rad/s² (Infinity with no cap; RobotConfig's). */
+/** The spin cap when the robot file gives none: 540°/s, in rad/s (RobotConfig.DEFAULT_SPIN_RAD_PER_SEC). */
+export const DEFAULT_SPIN_RAD_PER_SEC = 540.0 * (Math.PI / 180.0);
+/** The spin acceleration cap when the robot file gives none: 720°/s², in rad/s². */
+export const DEFAULT_SPIN_ACCEL_RAD_PER_SEC_SQUARED = 720.0 * (Math.PI / 180.0);
+
+/** The spin cap in use, rad/s: the robot file's, or the default. The plan and the follower both read it here. */
+export function spinCapRadPerSec(r: RobotConfig): number {
+  return Number.isFinite(r.maxAngularRadPerSec) ? r.maxAngularRadPerSec : DEFAULT_SPIN_RAD_PER_SEC;
+}
+
+/** The spin acceleration cap in use, rad/s²: the robot file's, or the default (RobotConfig's, and why). */
+export function spinAccelCapRadPerSecSquared(r: RobotConfig): number {
+  return Number.isFinite(r.maxAngularRadPerSecSquared) ? r.maxAngularRadPerSecSquared : DEFAULT_SPIN_ACCEL_RAD_PER_SEC_SQUARED;
+}
+
+/** The spin acceleration the plan uses: tractionShare of the cap in use, rad/s² (RobotConfig's). */
 export function plannedSpinAccelRadPerSecSquared(r: RobotConfig): number {
-  return r.tractionShare * r.maxAngularRadPerSecSquared;
+  return r.tractionShare * spinAccelCapRadPerSecSquared(r);
 }
 
 /** What sets the traction limit (with the centre of mass at 0, grip). */

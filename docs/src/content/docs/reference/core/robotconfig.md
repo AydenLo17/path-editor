@@ -39,8 +39,8 @@ The default is the value in `RobotConfig.DEFAULT`.
 | `double statorCurrentLimitAmps` | 120 | Drive stator current limit, in A |
 | `double frictionCoefficient` | 1.5 | The tread's friction coefficient `μ` |
 | `double maxWheelMetersPerSecond` | `NaN` | The fastest any wheel may be asked to roll, in m/s. `NaN` means the motor's free speed |
-| `double maxAngularRadPerSec` | `+∞` | Spin cap for the planned heading, in rad/s. `+∞` means only the wheel-speed cap |
-| `double maxAngularRadPerSecSquared` | `+∞` | Spin acceleration cap, in rad/s². `+∞` means only grip and motors |
+| `double maxAngularRadPerSec` | `+∞` | Spin cap, in rad/s, for the plan and the follower. `+∞` means not given: both use 540°/s (`spinCapRadPerSec()`) |
+| `double maxAngularRadPerSecSquared` | `+∞` | Spin acceleration cap, in rad/s², for the plan and the follower. `+∞` means not given: both use 720°/s² (`spinAccelCapRadPerSecSquared()`) |
 | `double centerOfMassHeightMeters` | 0.2 | Height of the center of mass above the floor, in m. 0 means no tipping limit |
 | `double tipDistanceMeters` | `NaN` | Distance from the center to the nearest tipping edge, in m. `NaN` means a square base, `moduleRadiusMeters / √2` |
 | `double tractionShare` | 0.9 | The share of grip or tipping that the robot plans and drives to |
@@ -109,7 +109,9 @@ The last column is the result for `RobotConfig.DEFAULT`.
 | `double tractionMetersPerSecondSquared()` | The traction limit: `tractionShare` times the smaller of the two above, in m/s² | 12.8 |
 | `TractionLimit tractionLimit()` | Which of the two sets the limit | `TIPPING` |
 | `double wheelSlipOnsetMetersPerSecondSquared()` | Where the wheels that weight transfer unloads start to slip, `μ * g / (1 + μ * h / x)`, in m/s², with no margin | 7.2 |
-| `double plannedSpinAccelRadPerSecSquared()` | The spin acceleration the plan uses: `tractionShare * maxAngularRadPerSecSquared`, in rad/s² | `+∞` |
+| `double spinCapRadPerSec()` | The spin cap in use: `maxAngularRadPerSec`, or `DEFAULT_SPIN_RAD_PER_SEC` (540°/s) when that is `+∞`, in rad/s | 9.42 |
+| `double spinAccelCapRadPerSecSquared()` | The spin acceleration cap in use: `maxAngularRadPerSecSquared`, or `DEFAULT_SPIN_ACCEL_RAD_PER_SEC_SQUARED` (720°/s²) when that is `+∞`, in rad/s² | 12.57 |
+| `double plannedSpinAccelRadPerSecSquared()` | The spin acceleration the plan uses: `tractionShare * spinAccelCapRadPerSecSquared()`, in rad/s² | 11.31 |
 | `double spinLeverMeters()` | `I / (m * r)`, in m. Spinning up at `α` needs each wheel to push like a straight acceleration of this times `α` | 0.24 |
 
 ## Motors and wheel speed

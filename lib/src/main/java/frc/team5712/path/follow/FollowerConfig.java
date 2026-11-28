@@ -43,14 +43,12 @@ public record FollowerConfig(
 
   /** The spin cap: the robot's, or 540°/s (rad/s). */
   public double maxOmegaRadPerSec() {
-    double cap = robot.maxAngularRadPerSec();
-    return Double.isFinite(cap) ? cap : Math.toRadians(540.0);
+    return robot.spinCapRadPerSec();
   }
 
   /** The spin acceleration cap, for the limiter and the heading's stopping law: the robot's, or 720°/s² (rad/s²). */
   public double maxAlphaRadPerSecSquared() {
-    double cap = robot.maxAngularRadPerSecSquared();
-    return Double.isFinite(cap) ? cap : Math.toRadians(720.0);
+    return robot.spinAccelCapRadPerSecSquared();
   }
 
   /** The stopping law's deceleration in use: the set one, or the robot's traction limit (m/s²). */

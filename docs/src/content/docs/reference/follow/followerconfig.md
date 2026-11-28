@@ -57,8 +57,8 @@ These are the record's components. Each has an accessor of the same name.
 | Method | Returns | What it does |
 | --- | --- | --- |
 | `toBuilder()` | `FollowerConfig.Builder` | A builder that starts from this config's values. |
-| `maxOmegaRadPerSec()` | `double` | The spin cap in use, rad/s: the robot's `maxAngularRadPerSec`, or 540°/s if the robot has none. |
-| `maxAlphaRadPerSecSquared()` | `double` | The spin acceleration cap in use, rad/s²: the robot's `maxAngularRadPerSecSquared`, or 720°/s² if the robot has none. Used by the limiter and the heading's stopping law. |
+| `maxOmegaRadPerSec()` | `double` | The spin cap in use, rad/s: `robot.spinCapRadPerSec()`, the robot's `maxAngularRadPerSec`, or 540°/s if it has none. The plan uses the same. |
+| `maxAlphaRadPerSecSquared()` | `double` | The spin acceleration cap in use, rad/s²: `robot.spinAccelCapRadPerSecSquared()`, the robot's `maxAngularRadPerSecSquared`, or 720°/s² if it has none. The plan uses `tractionShare` of the same. Used by the limiter and the heading's stopping law. |
 | `brakeDecel()` | `double` | The stopping law's deceleration in use, m/s²: `brakeMetersPerSecondSquared`, or the robot's traction limit when that is NaN. |
 
 ## FollowerConfig.Builder

@@ -21,12 +21,14 @@ package frc.team5712.path.core;
  * @param statorCurrentLimitAmps drive stator current limit
  * @param frictionCoefficient the tread's friction coefficient μ (1.5 for Spike Grip on carpet)
  * @param maxWheelMetersPerSecond fastest any wheel may be asked to roll; NaN = the motor's free speed
- * @param maxAngularRadPerSec spin cap for the planned heading (+∞ = only the wheel-speed cap)
+ * @param maxAngularRadPerSec spin cap, for the plan and the follower alike (+∞ = not given: both use
+ *     {@link #DEFAULT_SPIN_RAD_PER_SEC}, 540°/s; see {@link #spinCapRadPerSec})
  * @param maxAngularRadPerSecSquared the robot's spin acceleration cap, AccelerationLimiter's ANGULAR_ACCEL (+∞ =
- *     only grip and motors). The plan turns at {@code tractionShare} of it ({@link
+ *     not given: both use {@link #DEFAULT_SPIN_ACCEL_RAD_PER_SEC_SQUARED}, 720°/s²; see {@link
+ *     #spinAccelCapRadPerSecSquared}). The plan turns at {@code tractionShare} of it ({@link
  *     #plannedSpinAccelRadPerSecSquared}) and the follower is held to it, so feedback has room, as for
- *     traction. With a cap, a fast turn over a short distance slows the plan down instead of asking for more
- *     spin than the follower will give.
+ *     traction: a fast turn over a short distance slows the plan down instead of asking for more spin than the
+ *     follower will give.
  * @param centerOfMassHeightMeters height of the centre of mass above the floor (0 = no load transfer)
  * @param tipDistanceMeters how far the centre is from the nearest tipping edge, {@code min(|module x|,
  *     |module y|)}: one value for every direction (for a square base the wheelbase and the track are
@@ -213,9 +215,34 @@ public record RobotConfig(
     return gripMetersPerSecondSquared() / (1.0 + frictionCoefficient * centerOfMassHeightMeters / tipDistanceInUseMeters());
   }
 
-  /** The spin acceleration the plan uses: {@code tractionShare} of the cap, rad/s² (+∞ with no cap). */
+  /** The spin cap when the robot file gives none: 540°/s, in rad/s. */
+  public static final double DEFAULT_SPIN_RAD_PER_SEC = Math.toRadians(540.0);
+
+  /** The spin acceleration cap when the robot file gives none: 720°/s², in rad/s². */
+  public static final double DEFAULT_SPIN_ACCEL_RAD_PER_SEC_SQUARED = Math.toRadians(720.0);
+
+  /**
+   * The spin cap in use, rad/s: the robot file's, or {@link #DEFAULT_SPIN_RAD_PER_SEC}. The plan and the
+   * follower both read it here, so the plan never asks for a spin the follower's limiter refuses.
+   */
+  public double spinCapRadPerSec() {
+    return Double.isFinite(maxAngularRadPerSec) ? maxAngularRadPerSec : DEFAULT_SPIN_RAD_PER_SEC;
+  }
+
+  /**
+   * The spin acceleration cap in use, rad/s²: the robot file's, or {@link
+   * #DEFAULT_SPIN_ACCEL_RAD_PER_SEC_SQUARED}. Before 2026-11-28 the plan took "none given" as no cap at all
+   * while the follower's limiter fell back to 720°/s²: a turn that finished at the end of a path was planned to
+   * stop spinning faster than the limiter allowed, and the heading swung about 28° past and came back.
+   */
+  public double spinAccelCapRadPerSecSquared() {
+    return Double.isFinite(maxAngularRadPerSecSquared) ? maxAngularRadPerSecSquared
+        : DEFAULT_SPIN_ACCEL_RAD_PER_SEC_SQUARED;
+  }
+
+  /** The spin acceleration the plan uses: {@code tractionShare} of the cap in use, rad/s². */
   public double plannedSpinAccelRadPerSecSquared() {
-    return tractionShare * maxAngularRadPerSecSquared;
+    return tractionShare * spinAccelCapRadPerSecSquared();
   }
 
   /** What sets {@link #tractionMetersPerSecondSquared} (with the centre of mass at 0, grip). */

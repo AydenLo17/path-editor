@@ -155,8 +155,11 @@ vendordep, and WPILib 2027 alpha-7):
 
     https://hemlock5712.github.io/path-editor/vendordep/Myelin.json
 
-Version 2027.0.0-alpha-3 is there since 2026-11-28: the smaller API (`frc.team5712.myelin`, lib/MIGRATION.md), which
-code written for alpha-2 does not compile against. alpha-2 (2026-11-28, which added
+Version 2027.0.0-alpha-4 is there since 2026-11-28. alpha-3 (the same day) is the smaller API
+(`frc.team5712.myelin`, lib/MIGRATION.md), which code written for alpha-2 does not compile against; alpha-4 has the
+same API and plans a robot file with no spin limits to the limits the follower applies (`RobotConfig.spinCapRadPerSec`,
+`spinAccelCapRadPerSecSquared`: 540°/s and 720°/s²), where the plan used to take "none given" as no limit and the
+heading swung about 28° past the end of a path that finished its turn there. alpha-2 (2026-11-28, which added
 `RailDrive.towardPiece(..., eagerness)`) and alpha-1 (2026-11-27) stay available. They are served by GitHub Pages
 from this repository's `gh-pages` branch. None of them has run on a robot.
 
@@ -176,7 +179,7 @@ Myelin.json                                   the file a robot project copies in
 maven/frc/team5712/myelin-java/<version>/     the jar, the sources jar and the pom
 ```
 
-- `-PvendordepVersion=2027.0.0-alpha-3` sets the version (2027.0.0-alpha-1 unless given).
+- `-PvendordepVersion=2027.0.0-alpha-4` sets the version (2027.0.0-alpha-1 unless given).
 - `-PvendordepMavenUrl=<url>` is where `maven/` is served from, written into `Myelin.json`. The default is the
   GitHub Pages address above. To try a build on one machine before publishing it, pass a `file:///` URL to
   `lib/build/vendordep/maven/`.

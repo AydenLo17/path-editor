@@ -1,5 +1,28 @@
 # Proposal: a smaller Myelin API
 
+**Approved by Joe on 2026-11-28 ("Approve all") and built.** `lib/MIGRATION.md` is the list of what changed;
+this file is kept as the record of what was proposed. Where the result differs from the text below:
+
+- `driveTowardPiece` has no `maxSpeed` argument: the old `towardPiece` took one and never used it.
+- `continuingFrom(previous)` is gone too, which the proposal did not mention: a path that ends still moving
+  hands its command to the next one by itself.
+- `PathCommand` has `follower()` and `onTheFly()`, and `Myelin` a few read-only getters (`pathNames()`,
+  `eventNames()`, `pointNames()`, `point(...)`, `settings()`, `pathfinder()`, `loadMillis()`): the end-to-end
+  suite lives in another package and needed them, and they are the escape hatch.
+- `Rail` has `withEnds(start, end)` where Precision-Drive's had a second `between`, `asWritten()` for a rail
+  that should not be turned for red, and getters.
+- `withSettings` takes a lambda on the settings builder; `withAlliance` takes "is it red".
+- Public surface as built, counted from the source: 10 public classes and 75 public methods and constructors,
+  overloads included (it was 15 classes, 113 methods and constructors, and 11 public constants). The estimate
+  below of "about 95 to about 35" was low on both sides: every name-taking method has a String twin, and the
+  getters above were added. The four calls a student learns first are as proposed.
+- Choice 1 was checked as promised: plain driving through `DriverAssist` matches `OutputLimiter` bit for bit,
+  velocity and wheel forces (`DriverAssistTest`), so `DriveLimiter` was removed.
+
+The comparison against PathPlanner's `new-path` branch is in `bench/RESULTS.md`.
+
+---
+
 For Joe to approve or adjust. Nothing has been changed yet. About five minutes to read.
 
 ## What the audit found

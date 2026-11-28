@@ -2,6 +2,7 @@ package frc.team5712.myelin;
 
 import frc.team5712.path.core.FieldFrame;
 import frc.team5712.path.core.Pose;
+import java.util.Optional;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
@@ -88,6 +89,36 @@ public final class Rail {
   /** This rail is where it is on either alliance: don't turn it for red. */
   public Rail asWritten() {
     return new Rail(point, direction, heading, startMeters, endMeters, pullIn, false);
+  }
+
+  /** A point on the rail, as written. */
+  public Translation2d point() {
+    return point;
+  }
+
+  /** Which way the rail runs, as written. */
+  public Rotation2d direction() {
+    return direction;
+  }
+
+  /** The heading it holds, as written; empty when the driver turns. */
+  public Optional<Rotation2d> heading() {
+    return Optional.ofNullable(heading);
+  }
+
+  /** The rail's near end, a distance along it from its point (minus infinity for none). */
+  public double startMeters() {
+    return startMeters;
+  }
+
+  /** The rail's far end, a distance along it from its point (infinity for none). */
+  public double endMeters() {
+    return endMeters;
+  }
+
+  /** The pull-in share (infinity: as fast as the robot can). */
+  public double pullIn() {
+    return pullIn;
   }
 
   /**

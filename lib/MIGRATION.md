@@ -5,6 +5,7 @@ about how the robot drives changed: the path maths, the follower's laws, the rai
 teleop limiter give the same numbers (the tests check the driver assist against the maths bit for bit).
 
 The published vendordep (2027.0.0-alpha-2) still has the old API. This one has not been published.
+`lib/PRECISION-DRIVE.md` and `lib/precision-drive.patch` are the change Precision-Drive needs.
 
 ## The package
 
@@ -107,10 +108,13 @@ On `driveToThenFollow`, `withMovingGoal`, `finishWhen` and `withTolerance` are n
 | `assist.wanted()`, `assist.chosenPiece()` | unchanged |
 | `RailDrive.choosePiece(pieces, intake, driver)` | removed (unused): `frc.team5712.path.follow.PieceAssist.choose` |
 | `RailDrive.rail(point, direction)` | `Rail.through(point, direction)` |
-| `frc.team5712.path.follow.Rail` built from doubles in robot code | `frc.team5712.myelin.Rail`: `Rail.through(Translation2d, Rotation2d)`, `Rail.between(Translation2d, Translation2d)`, `.withHeading(Rotation2d)`, `.withEnds(start, end)`, `.withPullIn(share)`, `.asWritten()` |
+| `frc.team5712.path.follow.Rail` built from doubles in robot code | `frc.team5712.myelin.Rail`: `Rail.through(Translation2d, Rotation2d)`, `Rail.between(Translation2d, Translation2d)`, `.withHeading(Rotation2d)`, `.withEnds(start, end)`, `.withPullIn(share)`, `.asWritten()`, and getters (`point()`, `direction()`, `heading()` as an `Optional`, `startMeters()`, `endMeters()`, `pullIn()`) |
 
 Things to know:
 
+- A test that called `RailDrive` or `DriveLimiter` like a function (pose and `dt` in, velocity out) now needs a
+  fake robot: `Myelin.load(dir, null, () -> pose, () -> velocity, v -> sent = v).withClock(() -> time)`, then
+  `myelin.driverAssist()`. `lib/precision-drive.patch` does this in Precision-Drive's `TestRobot`.
 - Each call now **sends** the command (velocity, and wheel forces if `withWheelForces` is set) and returns the
   velocity it sent, for logging. Robot code no longer works out `dt`, fetches the forces or calls the drivetrain.
 - `maxSpeed` is gone from the piece assist: it was never used.

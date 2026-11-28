@@ -10,7 +10,7 @@ The robot-facing API is now `frc.team5712.myelin`: `Myelin`, `PathCommand`, `Dri
 (lib/README.md, "The robot's side"; lib/MIGRATION.md has every old name and its new one; lib/API-PROPOSAL.md is
 what Joe approved). `check`, the end-to-end suite and the editor's tests pass. Not done:
 
-- [ ] **Publish it.** The vendordep on GitHub Pages is still 2027.0.0-alpha-2, the old API. Joe decides when.
+- [x] **Published** as 2027.0.0-alpha-3 on 2026-11-28, with the editor and the docs that go with it.
 - [ ] **Precision-Drive is still on the old API.** lib/PRECISION-DRIVE.md is the change it needs, file by file. It
       was written by reading that repo, not by compiling it against the new library.
 - [ ] **The docs site** (`docs/`) still shows the old names. lib/MIGRATION.md is the list to work from.

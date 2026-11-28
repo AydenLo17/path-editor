@@ -155,7 +155,8 @@ vendordep, and WPILib 2027 alpha-7):
 
     https://hemlock5712.github.io/path-editor/vendordep/Myelin.json
 
-Version 2027.0.0-alpha-2 is there since 2026-11-28 (alpha-1, 2026-11-27, stays available), served by GitHub
+Version 2027.0.0-alpha-3 is there since 2026-11-28: the smaller API (`frc.team5712.myelin`, lib/MIGRATION.md), which
+code written for alpha-2 does not compile against. alpha-2 (2026-11-28) and alpha-1 (2026-11-27) stay available, served by GitHub
 Pages from this repository's `gh-pages` branch. alpha-2 adds `RailDrive.towardPiece(..., eagerness)`, which
 Precision-Drive's intake assist calls. It has not run on a robot. **The source here is ahead of it:** the
 robot-facing API was rewritten on 2026-11-28 (`lib/MIGRATION.md`) and that has not been published.
@@ -176,7 +177,7 @@ Myelin.json                                   the file a robot project copies in
 maven/frc/team5712/myelin-java/<version>/     the jar, the sources jar and the pom
 ```
 
-- `-PvendordepVersion=2027.0.0-alpha-2` sets the version (2027.0.0-alpha-1 unless given).
+- `-PvendordepVersion=2027.0.0-alpha-3` sets the version (2027.0.0-alpha-1 unless given).
 - `-PvendordepMavenUrl=<url>` is where `maven/` is served from, written into `Myelin.json`. The default is the
   GitHub Pages address above. To try a build on one machine before publishing it, pass a `file:///` URL to
   `lib/build/vendordep/maven/`.

@@ -114,6 +114,15 @@ public final class RailFollower {
   }
 
   /**
+   * The change the limiter made on the last step, as an acceleration (m/s² and rad/s²): the feed-forward for
+   * plain driving ({@link #step(FieldSpeeds, double)}), where the whole command is the driver's and there is no
+   * measured pose in it. It is what {@link OutputLimiter#acceleration()} gives a teleop limiter.
+   */
+  public FieldSpeeds limiterAcceleration() {
+    return limiter.acceleration();
+  }
+
+  /**
    * The acceleration the last step calls for (m/s² and rad/s², field directions), for {@link WheelForces}: the
    * rail's braking across it and the driver's change along it, held to the traction limit.
    */

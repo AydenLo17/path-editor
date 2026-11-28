@@ -1,9 +1,9 @@
 // Shaped like the editor's generated file (editor/app/src/io/javaEnum.ts), for the library's own tests.
-package frc.team5712.path.wpilib.names;
+package frc.team5712.myelin.names;
 
-import frc.team5712.path.wpilib.EventId;
-import frc.team5712.path.wpilib.PathId;
-import frc.team5712.path.wpilib.PointId;
+import frc.team5712.myelin.EventId;
+import frc.team5712.myelin.PathId;
+import frc.team5712.myelin.PointId;
 
 public final class PathEditorNames {
   private PathEditorNames() {}

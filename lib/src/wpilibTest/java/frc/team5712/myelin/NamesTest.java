@@ -1,18 +1,18 @@
-package frc.team5712.path.wpilib;
+package frc.team5712.myelin;
 
-import static frc.team5712.path.wpilib.names.PathEditorNames.Events;
-import static frc.team5712.path.wpilib.names.PathEditorNames.Paths;
-import static frc.team5712.path.wpilib.names.PathEditorNames.Points;
+import static frc.team5712.myelin.names.PathEditorNames.Events;
+import static frc.team5712.myelin.names.PathEditorNames.Paths;
+import static frc.team5712.myelin.names.PathEditorNames.Points;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import frc.team5712.myelin.names.PathEditorNames;
 import frc.team5712.path.core.PathEvent;
 import frc.team5712.path.core.PathFile;
 import frc.team5712.path.tools.FixturePaths;
-import frc.team5712.path.wpilib.names.PathEditorNames;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -20,8 +20,12 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.wpilib.command3.Command;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
+import org.wpilib.math.geometry.Translation2d;
 
-/** The editor's generated names: overloads that take them, and the boot check against deploy. */
+/** The editor's generated names: the methods that take them, and the boot check against deploy. */
 class NamesTest {
   private static final String PROJECT = "{ \"schema\": 2, \"paths\": [], \"namedPoints\": [{ \"id\": \"pt-1\", \"name\": \"Score L\", \"x\": 1.5, \"y\": -2 }], "
       + "\"settings\": { \"javaPackage\": \"%s\" }, \"view\": {} }";
@@ -35,16 +39,25 @@ class NamesTest {
 
   @Test
   void everyNameTakingMethodTakesTheGeneratedNames(@TempDir File dir) throws IOException {
-    deploy(dir, "frc.team5712.path.wpilib.names", "intakeDown", "shoot");
-    PathLibrary lib = PathLibrary.loadAll(dir);
-    assertSame(lib.get("SCurve"), lib.get(Paths.S_CURVE));
-    assertArrayEquals(new double[] {1.5, -2}, lib.namedPoint(Points.SCORE_L), 0.0);
-    assertThrows(IllegalStateException.class, lib::requireAllEventsBound);
-    org.wpilib.command3.Command noop = org.wpilib.command3.Command.noRequirements(co -> {}).named("noop");
-    lib.bindEvent(Events.INTAKE_DOWN, noop).bindEvent(Events.SHOOT, noop);
-    assertEquals(Set.of(), lib.unboundEventNames());
-    assertSame(lib, lib.requireAllEventsBound());
-    assertTrue(lib.eventCommand("intakeDown").isPresent());
+    deploy(dir, "frc.team5712.myelin.names", "intakeDown", "shoot");
+    Bot bot = new Bot(new Pose2d(0.0, 0.0, new Rotation2d(0.0)));
+    Myelin myelin = bot.myelinWithField(dir);
+    assertSame(myelin.path("SCurve"), myelin.path(Paths.S_CURVE));
+    assertSame(myelin.path("SCurve"), myelin.follow(Paths.S_CURVE).follower().path());
+    assertEquals("Pathfind to SCurve", myelin.driveToThenFollow(Paths.S_CURVE).name());
+    assertEquals(new Translation2d(1.5, -2), myelin.point(Points.SCORE_L));
+    assertEquals(Set.of("Score L"), myelin.pointNames());
+    assertThrows(IllegalStateException.class, myelin::requireAllEventsBound);
+    Command noop = Command.noRequirements(co -> {}).named("noop");
+    assertSame(myelin, myelin.on(Events.INTAKE_DOWN, noop).on(Events.SHOOT, noop));
+    assertEquals(Set.of(), myelin.unboundEventNames());
+    assertSame(myelin, myelin.requireAllEventsBound());
+
+    PathCommand toPoint = myelin.driveTo(Points.SCORE_L, Rotation2d.fromDegrees(90));
+    assertEquals("Pathfind Score L", toPoint.name());
+    bot.run(toPoint, 8.0);
+    assertEquals(0.0, bot.distanceTo(new Pose2d(1.5, -2.0, Rotation2d.fromDegrees(90))), 0.02, "at the named point");
+    assertEquals(90.0, bot.pose.getRotation().getDegrees(), 1.0);
   }
 
   @Test
@@ -58,7 +71,7 @@ class NamesTest {
   @Test
   void aStaleGeneratedClassFailsAtLoadNamingWhatsMissing(@TempDir File dir) throws IOException {
     // the path no longer uses "shoot": names.PathEditorNames.Events.SHOOT is stale
-    deploy(dir, "frc.team5712.path.wpilib.names", "intakeDown");
+    deploy(dir, "frc.team5712.myelin.names", "intakeDown");
     IllegalStateException e = assertThrows(IllegalStateException.class, () -> PathLibrary.loadAll(dir));
     assertTrue(e.getMessage().contains("Events.SHOOT (no path uses the event \"shoot\")"), e.getMessage());
     assertTrue(e.getMessage().contains("Save the project in Myelin"), e.getMessage());

@@ -1,4 +1,4 @@
-package frc.team5712.path.wpilib;
+package frc.team5712.myelin;
 
 import frc.team5712.path.follow.TagFilter;
 import java.util.Optional;
@@ -16,7 +16,7 @@ import org.wpilib.math.geometry.Transform2d;
  * // every loop, for each new camera frame that sees the tag:
  * reefTag.add(tagInRobotSpace, drivetrain.getOdometryPoseAt(captureTime), now);
  *
- * Command align = otf.toTarget(drivetrain, () -> mapGoal)                 // the field map's spot, to set off to
+ * Command align = myelin.driveToMeasured(() -> mapGoal)                    // the field map's spot, to set off to
  *     .withMovingGoal(() -> reefTag.fieldGoal(drivetrain.getOdometryPose(), drivetrain.getPose()))
  *     .finishWhen(reefTag::hasLock);                                      // not done until the tag was really seen
  * </pre>

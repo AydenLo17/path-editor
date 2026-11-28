@@ -1,5 +1,7 @@
 package frc.team5712.path.e2e;
 
+import frc.team5712.myelin.Myelin;
+import frc.team5712.myelin.PathCommand;
 import frc.team5712.path.core.FieldFrame;
 import frc.team5712.path.core.FieldSpeeds;
 import frc.team5712.path.core.Path;
@@ -9,14 +11,13 @@ import frc.team5712.path.core.Pose;
 import frc.team5712.path.core.VelocityProfile;
 import frc.team5712.path.follow.FollowerConfig;
 import frc.team5712.path.follow.PathFollower;
-import frc.team5712.path.wpilib.FollowPathCommand;
-import frc.team5712.path.wpilib.PathLibrary;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.wpilib.command3.Command;
-import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
+import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
  * One end-to-end run: a path (or a rolling chain of paths) from the library, followed by the real
@@ -32,6 +33,7 @@ final class EndToEndRun {
     final String name;
     final Path path;
     final Preview.PathPreview preview;
+    PathCommand command;
     PathFollower follower;
     double startT = Double.NaN;
     double finishT = Double.NaN;
@@ -66,7 +68,8 @@ final class EndToEndRun {
 
   private final FieldFrame frame;
   private final double interruptFraction;
-  private final PathLibrary library;
+  private final Myelin myelin;
+  private final Scheduler scheduler;
   private SimDrive drive;
   /** The robot loop's clock: what the follow commands read, and when recorded events ran. */
   private final double[] clock = {0.0};
@@ -75,12 +78,14 @@ final class EndToEndRun {
    * @param interruptFraction NaN to run to the end, else cancel the command this far through the
    *     first path's previewed time
    */
-  EndToEndRun(PathLibrary library, Preview preview, List<String> chain, FieldFrame frame, double interruptFraction) {
-    this.library = library;
+  EndToEndRun(Myelin myelin, Scheduler scheduler, Preview preview, List<String> chain, FieldFrame frame,
+      double interruptFraction) {
+    this.myelin = myelin;
+    this.scheduler = scheduler;
     this.frame = frame;
     this.interruptFraction = interruptFraction;
     for (String name : chain) {
-      segments.add(new Segment(name, library.get(name), preview.path(name)));
+      segments.add(new Segment(name, myelin.path(name), preview.path(name)));
     }
   }
 
@@ -119,11 +124,12 @@ final class EndToEndRun {
     for (int i = 0; i < segments.size(); i++) {
       Segment s = segments.get(i);
       int index = i;
-      s.follower = new PathFollower(s.path, followerConfig(library))
-          .onEvent(name -> firedByFollower.add(new Object[] {index, name}));
+      s.command = myelin.follow(s.name);
+      s.follower = s.command.follower();
+      s.follower.onEvent(name -> firedByFollower.add(new Object[] {index, name}));
     }
 
-    Driver driver = new V3Driver(clock);
+    Driver driver = new V3Driver();
     long g0 = PathGeometry.buildCount();
     long p0 = VelocityProfile.buildCount();
     driver.schedule();
@@ -206,10 +212,8 @@ final class EndToEndRun {
   }
 
   /** The robot code's follower settings: the defaults, with the latency allowance set for this drivetrain. */
-  static FollowerConfig followerConfig(PathLibrary library) {
-    return FollowerConfig.defaults(library.robot()).toBuilder()
-        .latencySeconds(SimDrive.RESPONSE_DELAY_SECONDS)
-        .build();
+  static Myelin withSuiteSettings(Myelin myelin) {
+    return myelin.withSettings(s -> s.latencySeconds(SimDrive.RESPONSE_DELAY_SECONDS));
   }
 
   /**
@@ -237,7 +241,7 @@ final class EndToEndRun {
     if (s.path.spec().endMetersPerSecond() > 0) {
       return false;
     }
-    FollowerConfig cfg = followerConfig(library);
+    FollowerConfig cfg = myelin.settings();
     PathSample end = s.path.sample(s.path.lengthMeters());
     Pose goal = frame.fromBlue(new Pose(end.xMeters(), end.yMeters(), end.headingRadians()));
     Pose p = drive.truePose();
@@ -317,7 +321,7 @@ final class EndToEndRun {
       double posError = sAlong(s, f.truePose()) - e.s();
       // an event at the end of a path that stops is due when the plan enters the finish band
       boolean atStop = !rolling && e.s() >= s.path.lengthMeters() - 1e-9;
-      double due = atStop ? planTimeIntoFinishBand(s.path, followerConfig(library)) : e.t();
+      double due = atStop ? planTimeIntoFinishBand(s.path, myelin.settings()) : e.t();
       double timeError = (f.t() - s.startT) - due;
       double posTol = Tolerances.eventPositionTolerance(s.path.sample(e.s()).metersPerSecond());
       events.add(new EventResult(s.name, e.name(), e.s(), posError, timeError, posTol));
@@ -338,7 +342,7 @@ final class EndToEndRun {
 
     // the preview against the robot: arrival time, the finish's settling, and peak speed
     double arrival = s.arriveT - s.startT;
-    double due = rolling ? s.preview.totalTimeSeconds() : planTimeIntoFinishBand(s.path, followerConfig(library));
+    double due = rolling ? s.preview.totalTimeSeconds() : planTimeIntoFinishBand(s.path, myelin.settings());
     s.arrivalDue = due;
     if (Math.abs(arrival - due) > Tolerances.EVENT_TIME_SECONDS) {
       failures.add(String.format("%sarrived at %.3f s, the plan enters the finish band at %.3f s (ends at %.3f s)", where,
@@ -373,6 +377,29 @@ final class EndToEndRun {
     }
   }
 
+  // ---------------------------------------------------------------------------- what the library reads
+
+  /** The suite wires one library to whichever run is in progress: these are that robot's sensors and drive. */
+  Pose2d measuredPose() {
+    return drive.measuredPose();
+  }
+
+  ChassisVelocities measuredVelocity() {
+    return drive.measuredVelocity();
+  }
+
+  void command(ChassisVelocities v) {
+    drive.command(v);
+  }
+
+  double clock() {
+    return clock[0];
+  }
+
+  FieldFrame frame() {
+    return frame;
+  }
+
   // ---------------------------------------------------------------------------- the command framework
 
   private interface Driver {
@@ -387,31 +414,15 @@ final class EndToEndRun {
     void close();
   }
 
-  /** Commands v3 under an independent scheduler; event commands are forked children. */
+  /** Commands v3 under the suite's independent scheduler; event commands are forked children. */
   private final class V3Driver implements Driver {
-    private final Scheduler scheduler = Scheduler.createIndependentScheduler();
     private final Command command;
 
-    V3Driver(double[] clock) {
-      Mechanism mechanism = new Mechanism() {
-        @Override
-        public Scheduler getRegisteredScheduler() {
-          return scheduler;
-        }
-      };
+    V3Driver() {
       Command chained = null;
-      FollowPathCommand previous = null;
       for (Segment s : segments) {
-        FollowPathCommand c = new FollowPathCommand(s.name, mechanism, s.follower,
-            drive::measuredPose, drive::measuredVelocity, drive::command, FieldFrame.RED_HALF_TURN)
-            .withClock(() -> clock[0])
-            .withFrame(() -> frame)
-            .withEvents(library);
-        if (previous != null) {
-          c.continuingFrom(previous);
-        }
-        chained = chained == null ? c : chained.andThen(c).named(chained.name() + " then " + s.name);
-        previous = c;
+        // a path that ends still moving hands its command to the next one itself
+        chained = chained == null ? s.command : chained.andThen(s.command).named(chained.name() + " then " + s.name);
       }
       command = chained;
     }

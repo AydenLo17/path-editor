@@ -1,4 +1,4 @@
-package frc.team5712.path.wpilib;
+package frc.team5712.myelin;
 
 import frc.team5712.path.core.PathSample;
 import frc.team5712.path.core.Pose;
@@ -28,7 +28,7 @@ import org.wpilib.telemetry.TelemetryTable;
  *       EventsFired, shared by every follow command.
  * </ul>
  */
-public final class PathTelemetry {
+final class PathTelemetry {
   private static final TelemetryTable SHARED = Telemetry.getTable("PathFollower");
 
   private final TelemetryTable table;

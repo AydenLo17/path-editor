@@ -307,7 +307,7 @@ export function EventInspector({ index }: { index: number }) {
         </p>
       )}
       <p className="hint">
-        Robot code binds each name once with <code>PathLibrary.bindEvent</code>.
+        Robot code binds each name once with <code>myelin.on</code>.
         {e.footprint !== undefined && " The path is checked with this outline from here until another event changes it."}
       </p>
       <DeleteButton label={`Delete event ${e.name}`} onClick={() => editPath("Delete event", (p) => removeEvent(p, index), null)} />

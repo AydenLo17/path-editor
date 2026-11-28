@@ -1,16 +1,15 @@
-package frc.team5712.path.wpilib;
+package frc.team5712.myelin;
 
 import frc.team5712.path.core.FieldSpeeds;
 import frc.team5712.path.core.RobotConfig;
 import frc.team5712.path.follow.WheelForces;
 import java.util.function.Consumer;
-import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.geometry.Translation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
- * Where the follow commands send each loop's command: a velocity alone, or, once {@link #withWheelForces} has
- * been called, the velocity and the wheel forces that go with it.
+ * Where every command sends each loop's command: a velocity alone, or, once {@link #withWheelForces} has been
+ * called, the velocity and the wheel forces that go with it.
  */
 final class DriveOutput {
   private final Consumer<ChassisVelocities> velocityOnly;
@@ -32,15 +31,30 @@ final class DriveOutput {
     this.forceDrive = drive;
   }
 
-  /** Sends {@code velocity}, with the wheel forces for {@code acceleration} if the drivetrain takes them. */
-  void send(FieldSpeeds velocity, FieldSpeeds acceleration, Rotation2d heading) {
-    ChassisVelocities v = Conversions.toChassisVelocities(velocity);
+  /**
+   * Sends {@code velocity}, with the wheel forces for {@code acceleration} if the drivetrain takes them.
+   * {@code headingRadians} is the robot's heading in the frame the velocity is in. With {@code turned}, the
+   * velocity and forces are in the library's frame and the robot's is that turned half a turn ({@link
+   * Myelin#withCornerOrigin}): x and y point the other way, the spin is the same.
+   */
+  ChassisVelocities send(FieldSpeeds velocity, FieldSpeeds acceleration, double headingRadians, boolean turned) {
+    double sign = turned ? -1.0 : 1.0;
+    ChassisVelocities v = new ChassisVelocities(sign * velocity.vxMetersPerSecond(),
+        sign * velocity.vyMetersPerSecond(), velocity.omegaRadPerSec());
     if (forceDrive == null) {
       velocityOnly.accept(v);
-      return;
+      return v;
     }
-    double[][] f = forces.forAcceleration(acceleration, heading.getRadians());
+    double[][] f = forces.forAcceleration(acceleration, headingRadians);
+    if (turned) {
+      for (double[] axis : f) {
+        for (int i = 0; i < axis.length; i++) {
+          axis[i] = -axis[i];
+        }
+      }
+    }
     forceDrive.drive(v, f[0], f[1]);
+    return v;
   }
 
   /** Sends zero velocity (and no push). */

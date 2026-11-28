@@ -608,7 +608,7 @@ function FootprintsGroup() {
         perimeter, so past the bumpers it's that less the bumpers' depth). An event can switch the robot's outline to one of these
         (and back to the bumpers), and from there on the path is checked, optimised and routed with it. The retract time is how
         long it takes to come back in: the checks keep it out that long after the event that stows it. The robot library builds a
-        pathfinder for each, for <code>Pathfinding.withFootprint</code>.
+        pathfinder for each, for <code>withFootprint</code>.
       </p>
       {footprints.map((f, i) => {
         const uses = footprintUses(project, f.name);
@@ -700,7 +700,7 @@ function ProjectTab() {
         <p className="hint">
           Saving writes <code>PathEditorNames.java</code> there: the path files, the event names and the named points as constants
           (<code>Paths.TO_REEF</code>, <code>Events.SHOOT</code>, <code>Points.SCORE_L</code>), which every name-taking method in lib
-          accepts, so a typo is a compile error. <code>PathLibrary.loadAll()</code> checks them against deploy at boot. It replaces the old{" "}
+          accepts, so a typo is a compile error. <code>Myelin.load()</code> checks them against deploy at boot. It replaces the old{" "}
           <code>PathName.java</code>. Enter <code>-</code> to stop generating it.
         </p>
       </div>

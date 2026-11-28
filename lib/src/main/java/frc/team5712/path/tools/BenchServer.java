@@ -138,7 +138,7 @@ public final class BenchServer {
     double buildMs = (System.nanoTime() - t0) / 1e6;
     follower = new PathFollower(path, b.build());
     goal = Optional.empty();
-    follower.bindGoal(() -> goal, msg.get("goalSmoothingSeconds") == null ? 0.0 : number(msg, "goalSmoothingSeconds"));
+    follower.bindGoal(() -> goal);
     Map<String, Object> r = new LinkedHashMap<>();
     r.put("ok", Boolean.TRUE);
     r.put("lengthMeters", path.lengthMeters());
@@ -188,7 +188,7 @@ public final class BenchServer {
     path = plan.path();
     follower = new PathFollower(path, b.build());
     goal = Optional.empty();
-    follower.bindGoal(() -> goal, msg.get("goalSmoothingSeconds") == null ? 0.0 : number(msg, "goalSmoothingSeconds"));
+    follower.bindGoal(() -> goal);
     describe(plan, r);
     return line(r);
   }

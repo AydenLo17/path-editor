@@ -34,18 +34,6 @@ class OnTheFlyGoalTest {
         otf.isFinished() ? 1 : 0};
   }
 
-  /** The goal re-sent every loop with 2 cm of noise: averaged, the robot settles on the true goal. */
-  @Test
-  void aNoisyGoalIsAveraged() {
-    Random noise = new Random(11);
-    OnTheFly otf = new OnTheFly(OnTheFlyTest.PLANNER, OnTheFlyTest.CONFIG, () -> GOAL)
-        .withMovingGoal(() -> Optional.of(new Pose(GOAL.xMeters() + 0.02 * noise.nextGaussian(),
-            GOAL.yMeters() + 0.02 * noise.nextGaussian(), GOAL.headingRadians())), 0.5);
-    double[] r = drive(otf, 10.0, t -> {});
-    assertEquals(1.0, r[2], "it settles on a goal that jitters (" + r[0] + " s)");
-    assertEquals(0.0, r[1], 0.02);
-  }
-
   @Test
   void theFinishWaitsForItsGate() {
     boolean[] ready = {false};

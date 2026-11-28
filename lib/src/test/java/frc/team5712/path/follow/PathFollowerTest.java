@@ -462,34 +462,6 @@ class PathFollowerTest {
   }
 
   @Test
-  void aNoisyGoalIsAveragedSoTheRobotStillSettlesOnIt() {
-    // a tag seen by a camera: the same pose every loop, give or take 2 cm and half a degree
-    Path path = Path.build(FixturePaths.sCurve(), ROBOT);
-    Run calm = run(path, new PathFollower(path, CFG), FieldFrame.BLUE, 20, NONE);
-    PathSample end = path.sample(path.lengthMeters());
-    Pose truth = new Pose(end.xMeters() + 0.05, end.yMeters() + 0.08, end.headingRadians() + Math.toRadians(3));
-    java.util.Random noise = new java.util.Random(5712);
-    PathFollower f = new PathFollower(path, CFG);
-    boolean[] seen = {false};
-    int[] frame = {0};
-    f.bindGoal(() -> {
-      if (!seen[0]) {
-        return Optional.empty();
-      }
-      if (++frame[0] == 10) {
-        return Optional.of(new Pose(truth.xMeters() - 1.0, truth.yMeters(), truth.headingRadians())); // one stray frame
-      }
-      return Optional.of(new Pose(truth.xMeters() + 0.02 * noise.nextGaussian(), truth.yMeters() + 0.02 * noise.nextGaussian(),
-          truth.headingRadians() + Math.toRadians(0.5) * noise.nextGaussian()));
-    }, 0.5);
-    Run r = run(path, f, FieldFrame.BLUE, 20, (t, plant, ff) -> seen[0] = ff.remainingMeters() < 1.5);
-    assertTrue(r.finished(), "it settles on a goal that jitters");
-    assertTrue(r.seconds() < calm.seconds() + 0.5, "and soon: " + r.seconds() + " s against " + calm.seconds());
-    Pose at = r.trace().get(r.trace().size() - 1);
-    assertEquals(0.0, Math.hypot(at.xMeters() - truth.xMeters(), at.yMeters() - truth.yMeters()), 0.015);
-  }
-
-  @Test
   void theFinishWaitsForItsGateAndTheRobotHoldsTheGoal() {
     Path path = Path.build(FixturePaths.sCurve(), ROBOT);
     Run calm = run(path, new PathFollower(path, CFG), FieldFrame.BLUE, 20, NONE);

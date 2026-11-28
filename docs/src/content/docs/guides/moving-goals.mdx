@@ -16,12 +16,15 @@ library re-plans to it.
 ```java
 // The supplier returns the goal now, in the real field frame (not flipped on red),
 // or Optional.empty() to keep the last one.
-Command score = otf.follow(drive, Paths.TO_SCORE)        // a drawn path
+Command score = myelin.follow(Paths.TO_SCORE)            // a drawn path
     .withMovingGoal(() -> vision.scoringPoseIfSeen());
 
-Command grab = otf.to(drive, guess)                      // or an on-the-fly drive
+Command grab = myelin.driveTo(guess)                     // or an on-the-fly drive
     .withMovingGoal(() -> vision.pieceIfSeen());
 ```
+
+Filter the goal before you bind it, as `TagGoal` does below. With a raw camera estimate the robot chases its
+noise.
 
 ## Align on a tag
 
@@ -31,7 +34,7 @@ the tag the camera sees, and filters the sightings for you.
 ```java
 // 1. Where to stop, in the tag's own frame: +X out of its face, +Y to its left.
 //    45 cm out, facing the tag.
-TagGoal reefTag = new TagGoal(new Transform2d(0.45, 0.0, Rotation2d.PI));
+TagGoal reefTag = new TagGoal(new Transform2d(0.45, 0.0, Rotation2d.k180deg));
 
 // 2. Every camera frame that shows the tag. Returns false if it skipped the sighting.
 //    tagInRobot: the tag as the camera saw it, in the robot's frame, corrections applied.
@@ -39,7 +42,7 @@ TagGoal reefTag = new TagGoal(new Transform2d(0.45, 0.0, Rotation2d.PI));
 reefTag.add(tagInRobot, odometryAtCapture, now);
 
 // 3. The command: set off for the map's spot, then follow the measured one.
-Command align = otf.toTarget(drive, () -> mapGoal)
+Command align = myelin.driveToMeasured(() -> mapGoal)
     .withMovingGoal(() -> reefTag.fieldGoal(drive.getOdometryPose(), drive.getPose()))  // empty until locked
     .finishWhen(() -> reefTag.hasLock())                                                // not done on the map's guess
     .withTolerance(0.02, Rotation2d.fromDegrees(1));
@@ -54,17 +57,6 @@ drivetrain has to keep a short history of it. See
 :::caution
 A command with `finishWhen` never finishes if the condition never comes true. Give it a timeout.
 :::
-
-## Smooth a raw goal
-
-Use this only for a goal that comes straight from a camera with no filter of its own. A `TagGoal` is already
-filtered.
-
-```java
-// Averages the estimates over 0.5 s, so the robot does not chase camera jitter
-Command grab = otf.to(drive, guess)
-    .withMovingGoal(() -> vision.pieceIfSeen(), 0.5);
-```
 
 ## When it re-plans
 
@@ -86,5 +78,4 @@ Command grab = otf.to(drive, guess)
 ## More
 
 - [Moving goals](/concepts/moving-goals/) and [The tag filter](/concepts/tag-filter/): what happens inside.
-- [TagGoal](/reference/wpilib/taggoal/), [PathfindCommand](/reference/wpilib/pathfindcommand/) and
-  [FollowPathCommand](/reference/wpilib/followpathcommand/).
+- [TagGoal](/reference/myelin/taggoal/) and [PathCommand](/reference/myelin/pathcommand/).

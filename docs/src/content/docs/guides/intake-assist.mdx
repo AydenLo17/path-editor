@@ -32,30 +32,23 @@ pieces.add(piecesInRobot, cameraOnRobot, lensHeight - pieceHeight, odometryAtCap
 
 ## Add the nudge
 
-The nudge lives on `RailDrive`, next to the rail.
+The nudge lives on `DriverAssist`, next to the rail.
 
 ```java
-RailDrive assist = new RailDrive(FollowerConfig.defaults(paths.robot()));   // robot init
+DriverAssist assist = myelin.driverAssist();   // one per command, made in its constructor
 
-assist.reset(drive.getFieldVelocity());                                     // when the command starts
+assist.reset();                                // when the command starts
 
-// every loop
-Pose2d pose = drive.getPose();
-List<Translation2d> seen = pieces.fieldPieces(drive.getOdometryPose(), pose, now);
-ChassisVelocities commanded =
-    assist.towardPiece(seen, pose, robotToIntake, fromTheSticks, maxSpeed, dt);
-double[][] forces = assist.wheelForces(drive.getModuleLocations(), pose.getRotation());
-drive.driveFieldVelocity(commanded, forces[0], forces[1]);
+// Every loop. This sends the command to the drivetrain and returns what it sent.
+List<Translation2d> seen = pieces.fieldPieces(drive.getOdometryPose(), drive.getPose(), now);
+ChassisVelocities sent = assist.driveTowardPiece(seen, robotToIntake, fromTheSticks);
 ```
 
-| Argument to `towardPiece` | Meaning |
+| Argument to `driveTowardPiece` | Meaning |
 | --- | --- |
 | `seen` | The pieces on the field, from the map |
-| `pose` | The robot's field pose |
 | `robotToIntake` | Where the intake's mouth is on the robot, as a `Transform2d`. The assist lines up the intake, not the robot's center. |
 | `fromTheSticks` | The driver's wanted velocity, field-relative |
-| `maxSpeed` | Accepted for symmetry with `onRail`. This version does not use it. |
-| `dt` | Seconds since the last loop |
 
 ## Which piece it picks
 
@@ -76,8 +69,8 @@ The assist only helps with a piece the driver is already heading for.
 | The cap | 0.6 | The slide is never more than this share of the driver's speed. |
 
 ```java
-// The seven-argument form sets your own eagerness
-assist.towardPiece(seen, pose, robotToIntake, fromTheSticks, maxSpeed, dt, 1.2);
+// A fourth argument sets your own eagerness
+assist.driveTowardPiece(seen, robotToIntake, fromTheSticks, 1.2);
 ```
 
 :::caution
@@ -88,7 +81,9 @@ it at low speed first.
 
 ## Good to know
 
-- **With no piece in line**, the result is the driver's velocity through the limiter, the same as plain teleop.
+- **With no piece in line**, the result is the driver's velocity through the limiter.
+- **Do not call the drivetrain yourself.** `driveTowardPiece` sends the velocity, and the
+  [wheel forces](/guides/wheel-forces/) once they are turned on.
 - **`assist.chosenPiece()`** returns the piece it nudged toward on the last loop, for a log or a driver display.
 - **The map tells pieces apart.** A sighting within 15 cm of a known piece is that piece.
 - **The map ignores a one-off and forgets.** A detection counts once seen twice, and a piece not seen for half
@@ -99,5 +94,5 @@ it at low speed first.
 ## More
 
 - [The piece assist](/concepts/piece-assist/): the choice, the nudge and the filter.
-- [PieceMap](/reference/wpilib/piecemap/) and [RailDrive](/reference/wpilib/raildrive/): every method.
+- [PieceMap](/reference/myelin/piecemap/) and [DriverAssist](/reference/myelin/driverassist/): every method.
 - [Rails](/guides/rails/): the other assist.

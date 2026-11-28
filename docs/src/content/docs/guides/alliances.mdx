@@ -13,12 +13,17 @@ You draw every path once, for the blue alliance. On red the library flips it.
 
 ## Choose the flip
 
-The frame is the last argument to `Pathfinding`, and to the `FollowPathCommand` constructor.
+Red is a half turn unless you say otherwise.
 
-| Frame | Use it when | What it does to a pose |
+```java
+// Only for a field that is mirrored. Call it once, after Myelin.load.
+myelin.withMirroredField();
+```
+
+| Flip | Use it when | What it does to a pose |
 | --- | --- | --- |
-| `FieldFrame.RED_HALF_TURN` | The field looks the same after a half turn about its center | `(x, y, heading)` becomes `(-x, -y, heading + 180°)` |
-| `FieldFrame.RED_MIRROR` | The field is mirrored across its center line | `x` becomes `-x` and the heading becomes `180° - heading` |
+| Half turn, the default | The field looks the same after a half turn about its center | `(x, y, heading)` becomes `(-x, -y, heading + 180°)` |
+| Mirror, `withMirroredField()` | The field is mirrored across its center line | `x` becomes `-x` and the heading becomes `180° - heading` |
 
 Set the same choice in the editor, under Settings, Project.
 
@@ -29,10 +34,10 @@ Something you authored is written for blue and is flipped. Something measured on
 | You give the library | Frame | Flipped on red |
 | --- | --- | --- |
 | A drawn path | Blue | Yes |
-| `otf.to(drive, pose)` | Blue | Yes |
-| `otf.toPoint(drive, Points.X, heading)` | Blue | Yes |
-| The start of a path in `otf.thenFollow` | Blue | Yes |
-| `otf.toTarget(drive, supplier)` | Real field | No |
+| `myelin.driveTo(pose)` | Blue | Yes |
+| `myelin.driveTo(Points.X, heading)` | Blue | Yes |
+| The path in `myelin.driveToThenFollow` | Blue | Yes |
+| `myelin.driveToMeasured(supplier)` | Real field | No |
 | A moving goal | Real field | No |
 | The measured pose and velocity | Real field | No |
 | Obstacles in `field.json` | Real field | No |
@@ -40,12 +45,9 @@ Something you authored is written for blue and is flipped. Something measured on
 ## Force an alliance
 
 ```java
-// For tests. On otf it applies to every command built afterward.
-otf.withFrame(() -> FieldFrame.RED_HALF_TURN);
+// For tests. True is red. It replaces the driver station lookup for every command.
+myelin.withAlliance(() -> true);
 ```
-
-`withFrame` on a single command applies to that command. `Conversions.allianceFrame(redFrame)` is the default
-lookup, if you want to wrap it.
 
 ## Good to know
 
@@ -58,11 +60,11 @@ lookup, if you want to wrap it.
 
 :::caution
 On WPILib 2027 alpha-7 and alpha-8 the robot's pose is still measured from the blue corner. That conversion is
-separate from the alliance flip, and both apply. See
+`myelin.withCornerOrigin`. It is separate from the alliance flip, and both apply. See
 [What your drivetrain provides](/start/drivetrain/#the-field-frame).
 :::
 
 ## More
 
 - [The field frame](/concepts/field-frame/): the exact transforms.
-- [FieldFrame](/reference/core/fieldframe/) and [Conversions](/reference/wpilib/conversions/).
+- [FieldFrame](/reference/core/fieldframe/) and [Myelin](/reference/myelin/myelin/).

@@ -26,7 +26,7 @@ Trimmed to the keys the library reads. A real file has more in it.
 
 ## What the library reads
 
-`PathLibrary.loadAll()` reads the file once at boot.
+`Myelin.load` reads the file once at boot.
 
 | Key | Type | Unit | Default | What the library does with it |
 | --- | --- | --- | --- | --- |
@@ -43,11 +43,11 @@ A **named point** is a spot on the field you gave a name in the editor.
 
 ```java
 // The heading is your argument. The file gives only the position.
-// toPoint flips the point for the red alliance when the command starts.
-Command toDepot = otf.toPoint(drive, Points.DEPOT, Rotation2d.PI);
+// driveTo turns the point and the heading for the red alliance when the command starts.
+Command toDepot = myelin.driveTo(Points.DEPOT, Rotation2d.k180deg);
 
-paths.namedPoint(Points.DEPOT);   // the position as {x, y}, meters
-paths.namedPoints();              // all of them, by name
+myelin.point(Points.DEPOT);   // the position as a Translation2d, meters, as written for blue
+myelin.pointNames();          // every point's name
 ```
 
 ## Good to know
@@ -70,10 +70,9 @@ The file name starts with a dot, and some file browsers hide such files. It stil
 | No `settings.javaPackage` | The generated names are not checked |
 | A named point whose `x` or `y` is not a number | Boot fails with `IllegalStateException`, naming the file |
 | The file is not a JSON object | Boot fails with `IllegalStateException`, naming the file |
-| Robot code asks for a point that is not in the file | `namedPoint` throws `NoSuchElementException`, listing the points that exist |
+| Robot code asks for a point that is not in the file | `point` and `driveTo` throw `NoSuchElementException`, listing the points that exist |
 
 ## More
 
-- [PathLibrary](/reference/wpilib/pathlibrary/): reads it.
-- [Pathfinding](/reference/wpilib/pathfinding/): `toPoint`.
+- [Myelin](/reference/myelin/myelin/): reads it, and has `driveTo` and `point`.
 - [Alliances](/guides/alliances/): the flip on red.

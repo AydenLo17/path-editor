@@ -7,17 +7,17 @@ sidebar:
 
 `frc.team5712.path.follow.FollowerConfig` is a record that holds the robot model and the eight settings a team may change for [`PathFollower`](/reference/follow/pathfollower/).
 
-Robot code makes one in robot init and passes it to [`Pathfinding`](/reference/wpilib/pathfinding/), to a `PathFollower` for a [`FollowPathCommand`](/reference/wpilib/followpathcommand/), or to [`RailDrive`](/reference/wpilib/raildrive/). [Tuning](/guides/tuning/) covers which settings to change and in what order.
+Robot code rarely makes one: [`Myelin`](/reference/myelin/myelin/) holds the one that every [`PathCommand`](/reference/myelin/pathcommand/) and [`DriverAssist`](/reference/myelin/driverassist/) uses, and `myelin.withSettings` changes it. [Tuning](/guides/tuning/) covers which settings to change and in what order.
 
 ## Example
 
 ```java
-// The defaults. paths.robot() is the robot file.
-FollowerConfig config = FollowerConfig.defaults(paths.robot());
+// What Myelin starts with: the defaults. myelin.robot() is the robot file.
+FollowerConfig config = FollowerConfig.defaults(myelin.robot());
 
 // The defaults with two settings changed.
 // These numbers show the shape of the call. They are not values to copy.
-FollowerConfig measured = FollowerConfig.builder(paths.robot())
+FollowerConfig measured = FollowerConfig.builder(myelin.robot())
     .latencySeconds(0.04)
     .positionToleranceMeters(0.03)
     .build();
@@ -93,4 +93,4 @@ No setter checks its value. A negative gain or a zero tolerance is accepted, and
 
 - [The follower](/concepts/the-follower/): what each setting does in a step.
 - [The stopping law](/concepts/stopping-law/): the brake and ease-in settings.
-- [`PathfindCommand`](/reference/wpilib/pathfindcommand/): its `withTolerance` sets the finish tolerances for one command.
+- [`PathCommand`](/reference/myelin/pathcommand/): its `withTolerance` sets the finish tolerances for one command.

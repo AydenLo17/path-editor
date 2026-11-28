@@ -46,29 +46,26 @@ You need the vendordep [installed](/start/install/) and the three methods from
 
 ## Load the library
 
-Do this once, where the drivetrain is built, so it runs in robot init.
+Do this once, in the drivetrain's constructor, so it runs in robot init.
 
 ```java title="DriveMechanism.java"
-import frc.team5712.path.core.FieldFrame;
-import frc.team5712.path.follow.FollowerConfig;
-import frc.team5712.path.wpilib.PathLibrary;
-import frc.team5712.path.wpilib.Pathfinding;
+import frc.team5712.myelin.*;
 
-// Reads deploy/paths and plans every path. A bad file stops the robot here, with a message naming the file.
-public final PathLibrary paths = PathLibrary.loadAll();
+// The library, and the factory for every driving command
+public final Myelin myelin;
 
-// The factory for every driving command. otf is short for "on the fly".
-public final Pathfinding otf = new Pathfinding(
-    paths,
-    FollowerConfig.defaults(paths.robot()),    // the follower's default settings for this robot
-    () -> getPose(),                           // where the robot is
-    () -> getFieldVelocity(),                  // how fast, field-relative
-    velocity -> driveFieldVelocity(velocity),  // how to drive
-    FieldFrame.RED_HALF_TURN);                 // the flip on red. A mirrored field uses RED_MIRROR.
+public DriveMechanism() {
+  // Reads deploy/paths and plans every path. A bad file stops the robot here, with a message naming the file.
+  myelin = Myelin.load(
+      this,                                       // the drivetrain, which every command requires
+      () -> getPose(),                            // where the robot is
+      () -> getFieldVelocity(),                   // how fast, field-relative
+      velocity -> driveFieldVelocity(velocity));  // how to drive
+}
 ```
 
 :::caution
-On WPILib alpha-7 each of the three lambdas goes through the frame conversion. See
+On WPILib alpha-7 and alpha-8, add `myelin.withCornerOrigin(...)` after `load`. See
 [The field frame](/start/drivetrain/#the-field-frame).
 :::
 
@@ -78,7 +75,7 @@ On WPILib alpha-7 each of the three lambdas goes through the frame conversion. S
 import static frc.robot.PathEditorNames.*;
 
 // Requires the drivetrain. The follower is built now, so nothing is planned when the command starts.
-Command firstPath = otf.follow(drive, Paths.FIRST_PATH);
+Command firstPath = myelin.follow(Paths.FIRST_PATH);
 ```
 
 ## Run it in an autonomous
@@ -89,7 +86,7 @@ public class FirstPathAuto extends PeriodicOpMode {
   private final Command routine;
 
   public FirstPathAuto(Robot robot) {
-    routine = robot.drive.otf.follow(robot.drive, Paths.FIRST_PATH);
+    routine = robot.drive.myelin.follow(Paths.FIRST_PATH);
   }
 
   @Override
@@ -134,8 +131,7 @@ sends a zero velocity.
 | --- | --- |
 | The robot code stops at boot with `path ...FirstPath.path.json: ...` | The file is damaged. Save it again from the editor. |
 | It stops at boot with `PathEditorNames doesn't match deploy/paths` | The names class and the deployed files are from different saves. Save, build and deploy again. |
-| The robot drives away from the path | The frame conversion is on the pose but not on the velocities, or the other way round. |
-| The robot follows the path mirrored | The pose is in the old corner frame and nothing is converted. |
+| The robot drives away from the path, or follows it mirrored | The pose is measured from the blue corner and `withCornerOrigin` is missing. |
 | It runs on blue but drives the wrong way on red | The drive method applies the driver's perspective on top of the library's field velocity. |
 
 [Troubleshooting](/guides/troubleshooting/) has the full list.

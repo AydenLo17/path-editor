@@ -14,7 +14,7 @@ Package: `frc.team5712.path.core`. Each component has an accessor of the same na
 ## Example
 
 ```java
-Path path = paths.get("ToReef");
+Path path = myelin.path("ToReef");
 
 PathSample plan = path.sampleAtTime(1.0);          // the plan one second in
 Pose pose = plan.pose();
@@ -96,5 +96,4 @@ A path is planned in the blue frame. On the red alliance, the poses and speeds i
 ## More
 
 - [Pose and FieldSpeeds](/reference/core/small-types/): the library's own small types.
-- [Conversions](/reference/wpilib/conversions/): turns them into WPILib types.
 - [PathGeometry](/reference/core/pathgeometry/): where `GeometrySample` and `Projection` come from.

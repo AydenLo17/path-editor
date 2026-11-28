@@ -7,14 +7,14 @@ sidebar:
 
 `PlanResult` is the record that `Pathfinder.plan` returns: the path to follow, or the reason there is none, with figures about the plan.
 
-You meet it when checking a plan by hand, or reading how an on-the-fly command went through `PathfindCommand.onTheFly().lastPlan()`. The `PathfindCommand` publishes the main figures as telemetry, so for most uses the dashboard is enough. See [Telemetry](/guides/telemetry/) and [Pathfinding](/guides/pathfinding/).
+You meet it when checking a plan by hand, or reading how an on-the-fly command went through `PathCommand.onTheFly().lastPlan()`. The [`PathCommand`](/reference/myelin/pathcommand/) publishes the main figures as telemetry, so for most uses the dashboard is enough. See [Telemetry](/guides/telemetry/) and [Pathfinding](/guides/pathfinding/).
 
 Package: `frc.team5712.path.plan`.
 
 ## Example
 
 ```java
-PlanResult plan = paths.pathfinder().plan(start, new FieldSpeeds(0, 0, 0), goal);
+PlanResult plan = myelin.pathfinder().plan(start, new FieldSpeeds(0, 0, 0), goal);
 
 if (!plan.ok()) {
   // no route: path() is null

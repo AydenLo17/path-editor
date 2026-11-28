@@ -1,6 +1,6 @@
 ---
 title: Moving goals
-description: How a path's end follows a goal that vision keeps correcting, and when to average it.
+description: How a path's end follows a goal that vision keeps correcting, and why to filter it first.
 sidebar:
   order: 10
 ---
@@ -29,23 +29,20 @@ latest value.
 `finishWhen` holds the finish until a condition is true, such as a camera lock. Give the command a timeout,
 because if the condition never becomes true, the path never finishes.
 
-## Average a noisy goal
+## Filter the goal first
 
-A raw camera estimate jitters by a centimeter or two each frame. The second form of `bindGoal` averages the
-estimates first.
+A raw camera estimate jitters by a centimeter or two each frame, and the follower does not average it. Bind a
+goal that is already filtered, as [`TagGoal`](/reference/myelin/taggoal/) does.
 
 ```java
-follower.bindGoal(() -> vision.pieceIfSeen(), 0.5);   // smoothing time, seconds
+// TagGoal filters the sightings, and gives no goal until a few of them agree
+Command align = myelin.driveToMeasured(() -> mapGoal)
+    .withMovingGoal(() -> reefTag.fieldGoal(drive.getOdometryPose(), drive.getPose()))
+    .finishWhen(() -> reefTag.hasLock());
 ```
 
-| Use | When |
-| --- | --- |
-| `bindGoal(goal)` | The supplier already filters its estimates. [`TagGoal`](/reference/wpilib/taggoal/) does. |
-| `bindGoal(goal)` | The goal is held in the odometry frame and moves with the robot's own pose corrections |
-| `bindGoal(goal, seconds)` | The estimates arrive raw from a camera, for a goal that stands still or creeps |
-
 :::caution
-Do not average a goal that is already filtered. The two filters stack, and the goal lags.
+With a raw camera estimate as the goal, the robot chases the camera's noise.
 :::
 
 ## The numbers
@@ -55,9 +52,6 @@ Do not average a goal that is already filtered. The two filters stack, and the g
 | Re-plan threshold | 2 cm or 2° | | How far the goal must move to plan the tail again |
 | No re-plan radius | 0.45 | m | The 0.3 m finish radius plus a 0.15 m minimum for the new piece |
 | Threshold in the finish | none | | The goal follows every estimate |
-| Smoothing time `T` | 0.5 | s | The starting value the library's javadoc suggests |
-| Stray estimate | 25 cm or 20° | | Distance from the average that makes an estimate suspect |
-| Strays to restart | 3 | in a row | The average starts again |
 | On-the-fly re-plan | 10 | cm | Goal movement that makes [`OnTheFly`](/reference/plan/onthefly/) plan around obstacles |
 
 ## What it does not do
@@ -74,5 +68,4 @@ The library has not run on a real robot. These thresholds are defaults from the 
 
 - [Moving goals](/guides/moving-goals/): the robot code.
 - [`PathFollower`](/reference/follow/pathfollower/): `bindGoal` and `finishWhen`.
-- [`FollowPathCommand`](/reference/wpilib/followpathcommand/) and
-  [`PathfindCommand`](/reference/wpilib/pathfindcommand/): `withMovingGoal`.
+- [`PathCommand`](/reference/myelin/pathcommand/): `withMovingGoal` and `finishWhen`.

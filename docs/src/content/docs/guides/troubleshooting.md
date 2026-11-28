@@ -10,7 +10,7 @@ The rest show up as a robot that drives, but wrongly.
 
 ## Errors at boot
 
-Thrown by `PathLibrary.loadAll()` or by the lines right after it.
+Thrown by `Myelin.load(...)` or by the lines right after it.
 
 | Message | Cause | Fix |
 | --- | --- | --- |
@@ -18,8 +18,8 @@ Thrown by `PathLibrary.loadAll()` or by the lines right after it.
 | `field <file>: ...` | `field.json` is damaged. | Save the field again from the editor's Settings page. |
 | `named points in <file>: ...` | `.pathproject.json` has a named point that is not a number. | Save the project again from the editor. |
 | `PathEditorNames doesn't match deploy/paths: ... Save the project in Myelin, then build and deploy again.` | The generated names class and the deployed files come from different saves. | Save in the editor, build, and deploy, in that order. |
-| `robot.json has no such footprint: ... (have ...)` | A path's event switches to a footprint the robot file does not define. | Add the footprint to the robot, or fix the event, in the editor. |
-| `events with no command bound: ... (bind each with bindEvent(Events.X, command))` | `requireAllEventsBound()` found an event with nothing bound. | Bind it, or remove the event from the path. |
+| `robot.json has no such footprint: ... (have ...)` | A path starts with, or an event switches to, a footprint the robot file does not define. | Add the footprint to the robot, or fix the event, in the editor. |
+| `events with no command bound: ... (bind each with myelin.on(Events.X, command))` | `requireAllEventsBound()` found an event with nothing bound. | Bind it, or remove the event from the path. |
 
 ## Errors when building commands
 
@@ -27,9 +27,9 @@ Thrown in robot init too, by the line that asks for the name. Each lists what do
 
 | Message | Thrown by |
 | --- | --- |
-| `no path named X (have [...])` | `paths.get`, `otf.follow`, `otf.thenFollow` |
-| `no named point X (have [...])` | `paths.namedPoint`, `otf.toPoint` |
-| `no footprint named X (have [...]; robot.json's footprints)` | `paths.pathfinder(name)`, and a command starting with that footprint |
+| `no path named X (have [...])` | `myelin.path`, `myelin.follow`, `myelin.driveToThenFollow` |
+| `no named point X (have [...])` | `myelin.point`, `myelin.driveTo` |
+| `no footprint named X (have [...]; robot.json's footprints)` | A command that starts with that name from `withFootprint`. This one is thrown when the command starts. |
 
 ## The robot drives the wrong way
 
@@ -38,10 +38,10 @@ these.
 
 | What you see | Cause |
 | --- | --- |
-| It drives away from the path, faster and faster | The frame conversion is applied to the pose and not to the velocities, or the reverse. Convert everything or nothing. |
-| It follows a mirror image of the path | Nothing is converted, and the robot's pose is in the old corner frame. |
+| It heads for the wrong part of the field, turned half a turn | `myelin.withCornerOrigin(...)` is missing on a robot whose poses are written from the blue corner, or set on a robot whose poses are written from the center. |
+| It drives the path a fixed distance away from where it was drawn | `withCornerOrigin` was given the wrong field length or width. |
 | Correct on blue, backward on red | The drive method applies the operator perspective to the library's field velocity. |
-| Correct on blue, a wrong but sensible path on red | The red frame is wrong for this field: `RED_HALF_TURN` where it should be `RED_MIRROR`, or the reverse. |
+| Correct on blue, a wrong but sensible path on red | The red flip is wrong for this field: `myelin.withMirroredField()` is missing on a mirrored field, or set on a turned one. |
 | It spins as it drives | `getFieldVelocity` returns a robot-relative velocity. |
 
 ## The robot follows the path badly
@@ -59,8 +59,8 @@ these.
 
 | What you see | Cause |
 | --- | --- |
-| An event never runs | Nothing is bound. Call `requireAllEventsBound()` to catch it at boot. A hand-built command also needs `.withEvents(paths)`. |
-| An event's command stops early | It is a child of the follow command and ended with it. |
+| An event never runs | Nothing is bound. Call `myelin.requireAllEventsBound()` to catch it at boot. |
+| An event's command stops early | It is a child of the path command and ended with it. |
 | The path stops when an event fires | The event's command requires the drivetrain. |
 | Every event fires at the end | The robot reached the end without passing them, usually because it started near the end of the path. |
 
@@ -69,17 +69,17 @@ these.
 | What you see | Cause |
 | --- | --- |
 | The command ends at once, robot stopped | No route was found. Read `PlanFailure`. |
-| It drives straight through where an obstacle should be | No `field.json` was deployed. `paths.hasFieldFile()` is false. |
+| It drives straight through where an obstacle should be | No `field.json` was deployed. |
 | It refuses a gap the robot fits through | The bumper size is too large, or a footprint is closing the gap. |
 | It clips an obstacle | The bumper size in `robot.json` is too small, or the pose estimate is off. |
-| It re-plans over and over | The robot keeps ending up more than 0.2 m off the plan. Raise `replanAbove`, or find out why. |
+| It re-plans over and over | The robot keeps ending up more than 0.2 m off the plan. Look at `CrossTrack` to find out why. |
 
 ## Telemetry
 
 | What you see | Cause |
 | --- | --- |
-| No `Path/` entries | No follow command has started. The entries appear on the first start. |
-| The reference is mirrored against the robot in AdvantageScope | The library's poses are from the field's center and the robot's from the corner. See [Telemetry](/guides/telemetry/). |
+| No `Path/` entries | No path command has started. The entries appear on the first start. |
+| The reference does not line up with the robot in AdvantageScope | The library's poses are from the field's center and the robot's from the corner. See [Telemetry](/guides/telemetry/). |
 
 ## Still stuck
 

@@ -20,8 +20,8 @@ fires each event, and what to do with events at a finish or a cancel.
 6. An event the robot has already passed, for example after a shove, fires on the next step. Events are never
    skipped during a run.
 
-[`FollowPathCommand`](/reference/wpilib/followpathcommand/) adds a listener that starts the command bound to each
-name.
+[`PathCommand`](/reference/myelin/pathcommand/) adds a listener that starts the command bound to each name
+with `myelin.on`.
 
 | Case | What happens |
 | --- | --- |
@@ -35,7 +35,7 @@ name.
 | A [moving goal](/concepts/moving-goals/) re-plans | Events ahead keep their share of the distance left |
 
 :::caution
-A canceled path does not fire the rest of its events, and `FollowPathCommand` calls `cancel()` when it is
+A canceled path does not fire the rest of its events, and `PathCommand` calls `cancel()` when it is
 interrupted. If an event must be undone, such as raising an intake again, do it in the code that cancels the
 path.
 :::
@@ -59,7 +59,7 @@ what has fired.
 - **Events do not wait.** Nothing stops the robot until a mechanism is ready.
 - **They are not timed.** An event is at a place, not at a number of seconds.
 - **The follower does not check that anything is listening.**
-  [`PathLibrary`](/reference/wpilib/pathlibrary/) has `requireAllEventsBound()` to catch that at boot.
+  [`Myelin`](/reference/myelin/myelin/) has `requireAllEventsBound()` to catch that at boot.
 
 ## More
 

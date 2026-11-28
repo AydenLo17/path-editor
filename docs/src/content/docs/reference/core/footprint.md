@@ -75,7 +75,7 @@ double reach = intakeOut.reachMeters();     // meters from the center to the far
 - **Following a drawn path does not use footprints.**
 
 :::note
-`PathLibrary.loadAll()` fails at boot if a path file names a footprint, in an event or in `startFootprint`, that robot.json does not define.
+`Myelin.load` fails at boot if a path file names a footprint, in an event or in `startFootprint`, that robot.json does not define.
 :::
 
 ## More

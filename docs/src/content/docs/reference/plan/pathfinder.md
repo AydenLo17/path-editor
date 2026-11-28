@@ -7,14 +7,14 @@ sidebar:
 
 `Pathfinder` plans a collision-free path across the field and returns an ordinary `Path` for the follower.
 
-Most students never construct one. `PathLibrary.loadAll()` reads `field.json` and builds the pathfinders at boot, and `Pathfinding` builds the `PathfindCommand`s that use them through `OnTheFly`. Start with [Pathfinding](/guides/pathfinding/).
+Most students never construct one. `Myelin.load` reads `field.json` and builds the pathfinders at boot, and the planned [`PathCommand`](/reference/myelin/pathcommand/)s use them through `OnTheFly`. Start with [Pathfinding](/guides/pathfinding/).
 
 Package: `frc.team5712.path.plan`.
 
 ## Example
 
 ```java
-Pathfinder pathfinder = paths.pathfinder();     // paths is the PathLibrary
+Pathfinder pathfinder = myelin.pathfinder();   // myelin is the loaded Myelin
 
 Pose start = new Pose(-4.0, -1.5, 0.0);
 Pose goal = new Pose(3.8, 1.4, Math.PI);
@@ -27,7 +27,7 @@ if (plan.ok()) {
   System.out.println(plan.failure());
 }
 
-// To build a pathfinder without a PathLibrary
+// To build a pathfinder without a Myelin
 FieldMap field = FieldMap.read(java.nio.file.Path.of("src/main/deploy/paths/field.json"));
 Pathfinder byHand = new Pathfinder(field, RobotConfig.DEFAULT, PlannerConfig.DEFAULT);
 ```
@@ -94,7 +94,7 @@ Pathfinder byHand = new Pathfinder(field, RobotConfig.DEFAULT, PlannerConfig.DEF
 ## Good to know
 
 - **Construction is the slow part**: 32 to 135 ms in a fresh JVM on a desktop PC, not measured on a robot controller. Do it once, at boot.
-- **Call `warmUp` once at boot, after the constructor.** `PathLibrary` does this with 40 queries. The points are the same on every call, and are kept within 8 m by 4 m of the center, so the plans are field-sized even on an open floor.
+- **Call `warmUp` once at boot, after the constructor.** `Myelin.load` does this with 40 queries. The points are the same on every call, and are kept within 8 m by 4 m of the center, so the plans are field-sized even on an open floor.
 - **`routeLengthMeters` is fast**: about a tenth of a millisecond on a desktop PC, where a full plan takes one or two. `OnTheFly` uses it to compare the two margins.
 - **Two kinds of shape.** `isFree` and `visible` work on the grown shapes, where the robot is a point. `clearance` works on the real shapes with the real outline, which is the config's footprint.
 
@@ -106,4 +106,4 @@ The class has no WPILib in it. Poses are the library's own `Pose`, in meters and
 
 - [Pathfinder](/concepts/pathfinder/): each step of a plan.
 - [PlanResult](/reference/plan/planresult/), [PlannerConfig](/reference/plan/plannerconfig/), [FieldMap](/reference/plan/fieldmap/) and [OnTheFly](/reference/plan/onthefly/): what it takes, returns and is called by.
-- [PathLibrary](/reference/wpilib/pathlibrary/) and [Pathfinding](/reference/wpilib/pathfinding/): how robot code reaches it.
+- [Myelin](/reference/myelin/myelin/): how robot code reaches it, with `myelin.pathfinder()`.

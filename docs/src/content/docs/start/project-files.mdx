@@ -68,7 +68,7 @@ robot project.
 Build and deploy again after every change in the editor.
 
 ```bash
-./gradlew deploy   # copies src/main/deploy to the robot, where PathLibrary.loadAll() reads it
+./gradlew deploy   # copies src/main/deploy to the robot, where Myelin.load reads it
 ```
 
 ## Use the names
@@ -76,9 +76,9 @@ Build and deploy again after every change in the editor.
 ```java
 import static frc.robot.PathEditorNames.*;
 
-paths.get(Paths.TO_REEF);                            // a path file. ToReef becomes Paths.TO_REEF
-paths.bindEvent(Events.INTAKE_DOWN, intake.lower()); // an event name the paths use
-otf.toPoint(drive, Points.DEPOT, Rotation2d.PI);     // a named point
+myelin.follow(Paths.TO_REEF);                     // a path file. ToReef becomes Paths.TO_REEF
+myelin.on(Events.INTAKE_DOWN, intake.lower());    // an event name the paths use
+myelin.driveTo(Points.DEPOT, Rotation2d.k180deg);      // a named point
 ```
 
 Rename or delete a path in the editor and its constant disappears, so every line that used it stops compiling.

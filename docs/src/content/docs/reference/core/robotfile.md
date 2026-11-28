@@ -7,7 +7,7 @@ sidebar:
 
 `RobotFile` converts between JSON and a [RobotConfig](/reference/core/robotconfig/), which is how the robot's numbers get from `robot.json` into the library.
 
-Most students edit the file and never call this class. `PathLibrary.loadAll()` calls `RobotFile.read` on `deploy/paths/robot.json` at boot, and uses `RobotConfig.DEFAULT` if the file is not there.
+Most students edit the file and never call this class. `Myelin.load` calls `RobotFile.read` on `deploy/paths/robot.json` at boot, and uses `RobotConfig.DEFAULT` if the file is not there.
 
 Package: `frc.team5712.path.core`.
 

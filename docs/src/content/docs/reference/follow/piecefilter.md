@@ -7,7 +7,7 @@ sidebar:
 
 `frc.team5712.path.follow.PieceFilter` takes a camera's sightings of the game pieces on the floor, keeps one steady estimate per piece, and gives them back as field positions.
 
-Robot code uses [`PieceMap`](/reference/wpilib/piecemap/), which wraps a `PieceFilter` with WPILib's `Translation2d` and `Pose2d`. Use `PieceFilter` directly only outside WPILib. The guide is [Intake assist](/guides/intake-assist/).
+Robot code uses [`PieceMap`](/reference/myelin/piecemap/), which wraps a `PieceFilter` with WPILib's `Translation2d` and `Pose2d`. Use `PieceFilter` directly only outside WPILib. The guide is [Intake assist](/guides/intake-assist/).
 
 ## Example
 
@@ -85,4 +85,4 @@ All four are `public static final`.
 
 - [The piece assist](/concepts/piece-assist/): how each sighting is weighed.
 - [`TagFilter`](/reference/follow/tagfilter/): the same idea for one AprilTag.
-- [`RailDrive`](/reference/wpilib/raildrive/): its `towardPiece` takes the pieces.
+- [`DriverAssist`](/reference/myelin/driverassist/): its `driveTowardPiece` takes the pieces.

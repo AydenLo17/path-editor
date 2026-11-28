@@ -7,14 +7,14 @@ sidebar:
 
 `RobotConfig` is a record of the robot's physical numbers: mass, inertia, where the modules are, the drive motors and gearing, the tread's grip, and the center of mass.
 
-You set these numbers in [robot.json](/files/robot-file/), not in code. `PathLibrary.loadAll()` reads the file, `paths.robot()` returns the result, and you pass that to settings such as `FollowerConfig.defaults(paths.robot())`. See [Project files](/start/project-files/).
+You set these numbers in [robot.json](/files/robot-file/), not in code. `Myelin.load` reads the file, `myelin.robot()` returns the result, and you pass that to settings such as `FollowerConfig.defaults(myelin.robot())`. See [Project files](/start/project-files/).
 
 Package: `frc.team5712.path.core`.
 
 ## Example
 
 ```java
-RobotConfig robot = paths.robot();
+RobotConfig robot = myelin.robot();
 
 double limit = robot.tractionMetersPerSecondSquared();       // m/s²
 RobotConfig.TractionLimit why = robot.tractionLimit();        // GRIP or TIPPING

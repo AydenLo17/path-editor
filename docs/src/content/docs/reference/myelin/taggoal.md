@@ -2,7 +2,7 @@
 title: TagGoal
 description: Filters a camera's sightings of one AprilTag into a steady pose to drive to.
 sidebar:
-  order: 7
+  order: 5
 ---
 
 `TagGoal` filters your camera's sightings of one AprilTag into a steady pose to drive to, measured from the tag itself and not from the field map.
@@ -13,15 +13,16 @@ You meet it when you align on a scoring position. [Goals from a camera](/guides/
 
 ```java
 // Robot constructor: stop 0.45 m out from the tag's face, facing the tag
-TagGoal reefTag = new TagGoal(new Transform2d(0.45, 0.0, Rotation2d.PI));
+TagGoal reefTag = new TagGoal(new Transform2d(0.45, 0.0, Rotation2d.k180deg));
 
 // Every loop, for each new camera frame that sees the tag.
 // tagInRobot, captureTime and now come from your vision code.
 reefTag.add(tagInRobot, drive.getOdometryPoseAt(captureTime), now);
 
-// Set off for mapGoal, the field map's position in the real field frame.
+// Set off for mapGoal, the field map's position as the robot measures poses.
 // Switch to the tag's own measurement once locked, and do not finish until then.
-Command align = otf.toTarget(drive, () -> mapGoal)
+// getOdometryPoseAt, getOdometryPose and getPose are your own drivetrain's methods.
+PathCommand align = myelin.driveToMeasured(() -> mapGoal)
     .withMovingGoal(() -> reefTag.fieldGoal(drive.getOdometryPose(), drive.getPose()))
     .finishWhen(() -> reefTag.hasLock());
 ```
@@ -41,7 +42,7 @@ Command align = otf.toTarget(drive, () -> mapGoal)
 | `hasLock()` | `boolean` | `true` once three sightings agree on where the tag is. Stays `true` when the tag leaves view, because odometry carries the estimate on. |
 | `secondsSinceSeen(double timeSeconds)` | `double` | Seconds since a sighting last moved the estimate. Infinite if there has never been one. |
 | `tagPose()` | `Optional<Pose2d>` | The tag's pose in the wheel-odometry frame, or empty before the first sighting. Not a field pose. For logging. |
-| `fieldGoal(Pose2d odometryNow, Pose2d fieldNow)` | `Optional<Pose2d>` | The pose to drive to, in the real field frame. Empty until `hasLock()` is `true`. Call it every loop while aligning. |
+| `fieldGoal(Pose2d odometryNow, Pose2d fieldNow)` | `Optional<Pose2d>` | The pose to drive to, as the robot measures it: in the frame `fieldNow` is in, never turned for red. Empty until `hasLock()` is `true`. Call it every loop while aligning. |
 
 ### add arguments
 
@@ -56,7 +57,7 @@ Command align = otf.toTarget(drive, () -> mapGoal)
 | Argument | Meaning |
 | --- | --- |
 | `odometryNow` | The robot's wheel-odometry pose now. |
-| `fieldNow` | The robot's field pose now, the one the follower is given. |
+| `fieldNow` | The robot's field pose now, the one given to `Myelin.load`. |
 
 ## When add skips a sighting
 
@@ -68,16 +69,14 @@ Command align = otf.toTarget(drive, () -> mapGoal)
 
 ## Good to know
 
-- **Two robot poses, never swapped.** The wheel-odometry pose comes from the wheels and gyro alone and never jumps. The field pose is the one the follower uses, real field frame, and vision corrects it.
+- **Two robot poses, never swapped.** The wheel-odometry pose comes from the wheels and gyro alone and never jumps. The field pose is the one the library reads, as the robot measures it, and vision corrects it.
 - **One `TagGoal` holds one tag.** Hand it sightings of that tag only. It has no camera in it.
 - **A command bound with `withMovingGoal` keeps its first goal until the lock.**
-
-:::tip
-The goal that `fieldGoal` returns is already filtered. Bind it with the one-argument `withMovingGoal(goal)`, not the averaging form. Averaging would make the goal lag the robot's own pose corrections.
-:::
+- **The goal that `fieldGoal` returns is already filtered.** Hand it to `withMovingGoal` as it is.
+- **`withCornerOrigin` needs nothing extra here.** Pass the robot's own poses, and the command converts the goal.
 
 ## More
 
 - [The tag filter](/concepts/tag-filter/): the filter, and why the estimate is kept in the odometry frame.
 - [`TagFilter`](/reference/follow/tagfilter/): the class this wraps with WPILib's types.
-- [`Pathfinding`](/reference/wpilib/pathfinding/) and [The drivetrain](/start/drivetrain/): `otf` and the drivetrain methods in the example.
+- [`PathCommand`](/reference/myelin/pathcommand/) and [The drivetrain](/start/drivetrain/): `withMovingGoal`, and the drivetrain methods in the example.

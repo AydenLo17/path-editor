@@ -7,7 +7,7 @@ sidebar:
 
 `frc.team5712.path.follow.TagFilter` works out where one AprilTag really is from the camera's sightings of it, and turns that into a goal pose, for aligning on a field element that is not quite where the field map says.
 
-Robot code uses [`TagGoal`](/reference/wpilib/taggoal/), which wraps a `TagFilter`, holds the tag-to-goal offset and takes WPILib's `Pose2d` and `Transform2d`. Use `TagFilter` directly only outside WPILib, for example in a simulator. The guide is [Goals from a camera](/guides/moving-goals/#align-on-a-tag).
+Robot code uses [`TagGoal`](/reference/myelin/taggoal/), which wraps a `TagFilter`, holds the tag-to-goal offset and takes WPILib's `Pose2d` and `Transform2d`. Use `TagFilter` directly only outside WPILib, for example in a simulator. The guide is [Goals from a camera](/guides/moving-goals/#align-on-a-tag).
 
 ## Example
 
@@ -80,7 +80,7 @@ All four are `public static final`. The noise model's numbers are private, and a
 ## Good to know
 
 - **It knows nothing about cameras.** Robot code reads the camera and hands over each sighting.
-- **The goal is already filtered.** Bind it with the plain moving goal, `bindGoal(goal)` on [`PathFollower`](/reference/follow/pathfollower/) or `withMovingGoal(goal)` on the commands, not the averaging form.
+- **The goal is already filtered.** Bind it as it is, with `bindGoal(goal)` on [`PathFollower`](/reference/follow/pathfollower/) or `withMovingGoal(goal)` on a [`PathCommand`](/reference/myelin/pathcommand/).
 - **Pair it with `finishWhen(() -> tag.hasLock())`** so the path cannot finish on the field map's guess.
 - **A vision correction cancels.** When vision corrects the field pose, the robot and the goal move together.
 

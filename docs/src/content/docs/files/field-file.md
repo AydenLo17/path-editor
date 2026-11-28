@@ -61,7 +61,7 @@ All of these are read by `FieldMap.fromJson`. Any other key is ignored.
 
 ## With no field file
 
-The library plans on an open floor with no obstacles and no walls, so every on-the-fly path is a straight drive to its goal. `paths.hasFieldFile()` tells you which case you are in.
+The library plans on an open floor with no obstacles and no walls, so every on-the-fly path is a straight drive to its goal.
 
 ## Errors
 
@@ -92,5 +92,5 @@ The bumps and the trench lanes are not obstacles. If your robot avoids the bumps
 ## More
 
 - [FieldMap](/reference/plan/fieldmap/) and [ConvexPolygon](/reference/plan/convexpolygon/): the classes this file becomes.
-- [PathLibrary](/reference/wpilib/pathlibrary/): loads it.
+- [Myelin](/reference/myelin/myelin/): loads it.
 - [Project files](/start/project-files/)

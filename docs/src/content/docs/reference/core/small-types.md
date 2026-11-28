@@ -15,7 +15,7 @@ Package: `frc.team5712.path.core`.
 
 ```java
 Pose pose = new Pose(6.0, 2.0, Math.PI);
-Pose2d forWpilib = Conversions.toPose2d(pose);
+Pose2d forWpilib = new Pose2d(pose.xMeters(), pose.yMeters(), new Rotation2d(pose.headingRadians()));
 
 // From the robot to the center of the field
 Vec2 toGoal = new Vec2(0.0, 0.0).minus(new Vec2(pose.xMeters(), pose.yMeters()));
@@ -90,5 +90,4 @@ Static helpers for angles, in radians. The class cannot be constructed.
 
 ## More
 
-- [Conversions](/reference/wpilib/conversions/): converts between these and the WPILib types.
 - [FieldFrame](/reference/core/fieldframe/): converts these between red and blue.

@@ -7,7 +7,7 @@ sidebar:
 
 `Json` is a small JSON reader and writer, so that the core of the library needs no other libraries.
 
-Robot code does not need this class. [PathFile](/reference/core/pathfile/) and [RobotFile](/reference/core/robotfile/) use it for the library's files, and `PathLibrary` uses it for field.json and the project file.
+Robot code does not need this class. [PathFile](/reference/core/pathfile/) and [RobotFile](/reference/core/robotfile/) use it for the library's files, and `Myelin.load` uses it for field.json and the project file.
 
 Package: `frc.team5712.path.core`.
 

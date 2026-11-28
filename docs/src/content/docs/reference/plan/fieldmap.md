@@ -7,7 +7,7 @@ sidebar:
 
 `FieldMap` is the record that holds the fixed field for pathfinding: its length, its width and its obstacles. It is what `field.json` becomes once it is loaded.
 
-Robot code rarely touches it. `PathLibrary.loadAll()` reads `field.json` into a `FieldMap` and builds the pathfinders from it at boot. You meet it through `paths.pathfinder().field()`, or when building a `Pathfinder` yourself in a test. See [Pathfinding](/guides/pathfinding/).
+Robot code rarely touches it. `Myelin.load` reads `field.json` into a `FieldMap` and builds the pathfinders from it at boot. You meet it through `myelin.pathfinder().field()`, or when building a `Pathfinder` yourself in a test. See [Pathfinding](/guides/pathfinding/).
 
 Package: `frc.team5712.path.plan`.
 
@@ -15,7 +15,7 @@ Package: `frc.team5712.path.plan`.
 
 ```java
 // What was loaded at boot
-FieldMap field = paths.pathfinder().field();
+FieldMap field = myelin.pathfinder().field();
 System.out.println(field.lengthMeters() + " m by " + field.widthMeters() + " m, "
     + field.obstacles().size() + " obstacles: " + field.names());
 
@@ -89,7 +89,7 @@ Any other key is ignored.
 - **Both lists are copied** when the record is built and cannot be changed afterward.
 
 :::note
-`FieldMap.read` and `fromJson` throw `IllegalArgumentException`. When `PathLibrary` loads the file at boot it wraps that in an `IllegalStateException` whose message starts with the file's path.
+`FieldMap.read` and `fromJson` throw `IllegalArgumentException`. When `Myelin.load` reads the file at boot it wraps that in an `IllegalStateException` whose message starts with `field` and the file's path.
 :::
 
 ## More

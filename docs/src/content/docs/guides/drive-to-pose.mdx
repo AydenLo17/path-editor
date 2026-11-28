@@ -7,16 +7,16 @@ sidebar:
 import Scene from '../../../components/Scene.astro';
 
 
-`otf.to` drives to a spot from wherever the robot is. It plans a short path when the command starts, then follows
-it like any other path.
+`myelin.driveTo` drives to a spot from wherever the robot is. It plans a short path when the command starts, then
+follows it like any other path.
 
-<Scene name="driveToPose" caption="otf.to from three starting places on an open floor. Each plan is made when the command starts. Real follower, simulated drivetrain." />
+<Scene name="driveToPose" caption="myelin.driveTo from three starting places on an open floor. Each plan is made when the command starts. Real follower, simulated drivetrain." />
 
 ## Drive to a pose
 
 ```java
 // Meters, and the heading to arrive at. Write it for the blue alliance: it is flipped on red.
-Command toSpot = otf.to(drive, new Pose2d(5.2, 1.4, Rotation2d.PI));
+Command toSpot = myelin.driveTo(new Pose2d(5.2, 1.4, Rotation2d.k180deg));
 ```
 
 ## Drive to a named point
@@ -25,31 +25,29 @@ A **named point** is a spot you marked in the editor's **Points** tab.
 
 ```java
 // The heading is the one to arrive at, in the blue frame
-Command toDepot = otf.toPoint(drive, Points.DEPOT, Rotation2d.PI);
+Command toDepot = myelin.driveTo(Points.DEPOT, Rotation2d.k180deg);
 ```
 
 ## Drive to a goal known later
 
 ```java
 // Read when the command starts and at each re-plan. Real field frame: not flipped on red.
-Command toTarget = otf.toTarget(drive, () -> vision.scoringPose());
+Command toTarget = myelin.driveToMeasured(() -> vision.scoringPose());
 ```
 
 | Method | Goal is written in | Flipped on red |
 | --- | --- | --- |
-| `otf.to(drive, pose)` | The blue frame | Yes |
-| `otf.toPoint(drive, Points.X, heading)` | The blue frame | Yes |
-| `otf.toTarget(drive, supplier)` | The real field frame | No |
+| `myelin.driveTo(pose)` | The blue frame | Yes |
+| `myelin.driveTo(Points.X, heading)` | The blue frame | Yes |
+| `myelin.driveToMeasured(supplier)` | The real field frame | No |
 
 ## Set what finished means
 
 ```java
 // The default is 2 cm and 1°. Loosen it for a spot that does not need to be exact.
-Command toSpot = otf.to(drive, goal)
+Command toSpot = myelin.driveTo(goal)
     .withTolerance(0.05, Rotation2d.fromDegrees(2));
 ```
-
-`setTolerance(meters, heading)` does the same on a command you already hold, and returns nothing.
 
 ## Set how hard it drives
 
@@ -83,4 +81,4 @@ Put a timeout on any drive in an autonomous, so a goal that is never reached can
 
 - [On-the-fly paths](/concepts/on-the-fly/): planning and re-planning.
 - [The stopping law](/concepts/stopping-law/): the last 30 cm.
-- [PathfindCommand](/reference/wpilib/pathfindcommand/): every option.
+- [PathCommand](/reference/myelin/pathcommand/): every option.

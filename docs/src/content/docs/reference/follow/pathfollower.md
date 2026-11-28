@@ -7,14 +7,14 @@ sidebar:
 
 `frc.team5712.path.follow.PathFollower` takes a [`Path`](/reference/core/path/) built in robot init and, each loop, turns the measured pose and velocity into a field-relative velocity to command, with no WPILib in it.
 
-Most robot code never calls it: [`FollowPathCommand`](/reference/wpilib/followpathcommand/) and [`PathfindCommand`](/reference/wpilib/pathfindcommand/) wrap one. You build one for a hand-built `FollowPathCommand`, or use it directly in a simulator or a test. See [Follow a path](/guides/follow-a-path/).
+Most robot code never calls it: every [`PathCommand`](/reference/myelin/pathcommand/) wraps one, and `PathCommand.follower()` returns it. You build one to write a command of your own, or to use it directly in a simulator or a test. See [Follow a path](/guides/follow-a-path/).
 
 ## Example
 
 ```java
 // Robot init
-Path toReef = paths.get("ToReef");
-PathFollower follower = new PathFollower(toReef, FollowerConfig.defaults(paths.robot()));
+Path toReef = myelin.path("ToReef");
+PathFollower follower = new PathFollower(toReef, FollowerConfig.defaults(myelin.robot()));
 
 // When the path begins. now is a clock in seconds, pose is a Pose in meters and radians,
 // velocity is a FieldSpeeds in m/s and rad/s, field-relative.
@@ -40,7 +40,6 @@ Call these in robot init, before the first `start()`. Each returns the follower,
 | `addEventAtWaypoint(String name, double waypoint, Runnable action)` | The same at a waypoint-relative position. 1.5 is halfway along the arc from waypoint 1 to waypoint 2. |
 | `onEvent(Consumer<String> listener)` | Adds a listener called with each event's name as it fires, after the event's own action. Listeners add up. |
 | `bindGoal(Supplier<Optional<Pose>> goal)` | Binds the end of the path to a moving goal, in the same frame as the robot's pose. When the goal moves more than 2 cm or 2°, the rest of the path is planned again. An empty value keeps the last goal. |
-| `bindGoal(Supplier<Optional<Pose>> goal, double smoothingSeconds)` | The same, averaging the estimates first over `smoothingSeconds`. For estimates that arrive raw from a camera. 0 means no averaging. |
 | `finishWhen(BooleanSupplier ready)` | Holds the finish until `ready` is true. The robot still drives to the goal and holds it. A path with a rolling end ignores it. |
 
 :::caution
@@ -114,4 +113,4 @@ A nested enum: what the follower is doing.
 
 - [The follower](/concepts/the-follower/), [Path events](/concepts/path-events/) and [Moving goals](/concepts/moving-goals/): how it works.
 - [Feed-forward](/concepts/feed-forward/): why the acceleration comes from the plan.
-- [`PathTelemetry`](/reference/wpilib/pathtelemetry/) and [Telemetry](/guides/telemetry/): where the telemetry methods are published.
+- [Telemetry](/guides/telemetry/): where the telemetry methods are published.

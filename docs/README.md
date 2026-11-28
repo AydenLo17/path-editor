@@ -137,12 +137,12 @@ The pattern is PathPlanner's docs: a sentence or two, then a commented code exam
 - Do not repeat the title as an `#` heading. Sections are `##`, sub-sections `###`.
 - Code blocks are fenced with a language (`java`, `json`, `text`, `bash`). Java examples are Commands v3 on
   WPILib 2027: `Mechanism`, `Command`, `ChassisVelocities`, `Pose2d`. Never Commands v2, never `RobotContainer`.
-  Lambdas are written `() -> drive.getPose()`, not `drive::getPose`. The drivetrain variable is `drive`, the
-  library is `paths`, the on-the-fly factory is `otf`.
+  Lambdas are written `() -> drive.getPose()`, not `drive::getPose`. The drivetrain variable is `drive` and the
+  library object is `myelin`.
 - Asides are `:::note`, `:::tip`, `:::caution` and `:::danger`. Two per page, three at most. An aside is for
   something that will bite; an explanation belongs in the paragraph.
 - Links to other pages are root-absolute with a trailing slash: `/guides/events/`,
-  `/reference/wpilib/pathlibrary/`. Slugs are the lower-case file names.
+  `/reference/myelin/myelin/`. Slugs are the lower-case file names.
 - Tables for anything with more than three parallel items: settings, keys, methods, telemetry entries.
 - Plain `.md` unless a page needs a component (then `.mdx`). In `.mdx`, a bare `<` or `{` in prose must be inside code.
 

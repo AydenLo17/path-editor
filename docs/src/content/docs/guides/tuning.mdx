@@ -50,11 +50,12 @@ Grip and the center of mass height decide the traction limit. [Traction](/concep
 | `headingToleranceRadians` | 1° | rad | How well turned counts as finished |
 
 ```java
-// Start from the defaults, change what you need, and give the result to Pathfinding
-FollowerConfig config = FollowerConfig.defaults(paths.robot()).toBuilder()
-    .latencySeconds(0.06)
-    .easeInPerSecond(8)
-    .build();
+// Starts from the settings in use and changes what you name.
+// It applies to every command built after this line, so call it before you build commands.
+myelin.withSettings(s -> s.latencySeconds(0.06).easeInPerSecond(8));
+
+myelin.settings();   // the settings in use, as a FollowerConfig
+myelin.robot();      // the robot file's numbers, as a RobotConfig
 ```
 
 ## Work in this order

@@ -10,7 +10,7 @@ limiter** returns the largest step toward the wanted velocity that the robot can
 
 Every output of [`PathFollower`](/reference/follow/pathfollower/), the rail and the intake assist goes through
 an [`OutputLimiter`](/reference/follow/outputlimiter/). The driver's sticks reach it through
-[`DriveLimiter`](/reference/wpilib/drivelimiter/).
+[`DriverAssist`](/reference/myelin/driverassist/).
 
 ## What it does
 
@@ -66,4 +66,4 @@ the plan's acceleration instead. See [Feed-forward](/concepts/feed-forward/).
 
 - [The teleop limiter](/guides/teleop-limiter/): the robot code.
 - [`OutputLimiter`](/reference/follow/outputlimiter/)
-- [`DriveLimiter`](/reference/wpilib/drivelimiter/)
+- [`DriverAssist`](/reference/myelin/driverassist/)

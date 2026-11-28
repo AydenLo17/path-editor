@@ -51,12 +51,12 @@ Positions are in meters, headings in radians, velocities in m/s and spin in rad/
 ## Good to know
 
 - **The frame is WPILib 2027's.** The origin is at the center of the field and +X points toward the blue alliance wall, so blue's half is `x > 0`.
-- **`Conversions.allianceFrame(FieldFrame.RED_HALF_TURN)`** returns `BLUE` on the blue alliance and the value you gave it on red.
+- **[`Myelin`](/reference/myelin/myelin/) picks the frame for you.** Each command reads the alliance as it starts and uses `BLUE`, or `RED_HALF_TURN` on red. `withMirroredField()` makes that `RED_MIRROR`.
 - **Each red conversion is its own inverse** and keeps the origin where it is, so every `fromBlue` does the same arithmetic as the matching `toBlue`. For `BLUE`, the `Vec2`, `Pose` and `FieldSpeeds` methods return the object they were given.
 - **The blue plan is the red plan.** Paths are authored for blue and nothing is rebuilt on red. Neither conversion changes distance along the path, the size of the curvature, the size of the heading's rate of change, or the speed plan.
 
 :::caution
-`FieldFrame` converts between alliances. It does not convert between the library's frame and the corner-origin frame that WPILib 2027 alpha-7 and alpha-8 still use. That conversion is separate. See [The field frame](/concepts/field-frame/).
+`FieldFrame` converts between alliances. It does not convert between the library's frame and the corner-origin frame that WPILib 2027 alpha-7 and alpha-8 still use. That conversion is separate: `withCornerOrigin` on [`Myelin`](/reference/myelin/myelin/) does it. See [The field frame](/concepts/field-frame/).
 :::
 
 ## More

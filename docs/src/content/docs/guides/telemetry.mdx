@@ -10,15 +10,15 @@ import Scene from '../../../components/Scene.astro';
 import { Image } from 'astro:assets';
 import telemetry from '../../../assets/editor-telemetry.png';
 
-Every follow command logs what the follower is doing, with no code from you. The entries publish under
+Every path command logs what the follower is doing, with no code from you. The entries publish under
 `/Telemetry` in NetworkTables.
 
 <Scene name="speed" caption="The Speed and PlannedSpeed entries for one run, as the chart under the field. The driven speed trails the plan by the drivetrain's response time. Real follower, simulated drivetrain." />
 
 ## Find the entries
 
-For a path named `ToReef`, everything is under `/Telemetry/Path/ToReef/`. An on-the-fly command uses its own
-name in place of the path's.
+For a path named `ToReef`, everything is under `/Telemetry/Path/ToReef/`. An on-the-fly command is named
+`Pathfind`, `Pathfind <point>` or `Pathfind to <path>`.
 
 ### Every loop
 
@@ -57,7 +57,7 @@ name in place of the path's.
 | `MinClearance` | Meters from the outline to the nearest obstacle or wall |
 | `PlanClear` | Whether the outline keeps the margin along the whole plan |
 
-### Shared by every follow command
+### Shared by every path command
 
 Under `/Telemetry/PathFollower/`:
 
@@ -78,9 +78,9 @@ Three plots answer most questions.
 | `AlongTrack` | Near zero | Steadily negative: the robot cannot keep the plan's schedule. |
 
 :::caution[The poses are in the library's frame]
-`Reference`, `Goal` and `Plan` are written from the center of the field. On WPILib 2027 alpha-7 and alpha-8
-they appear mirrored against the robot in AdvantageScope. Convert them when you log, or compare the scalar
-entries instead.
+`Reference`, `Goal` and `Plan` are written from the center of the field. On a robot that sets
+`myelin.withCornerOrigin(...)` they do not line up with the robot's own pose in AdvantageScope. Compare the
+scalar entries instead.
 :::
 
 ## Watch it in the editor
@@ -89,16 +89,6 @@ The editor's **Telemetry** page connects to the robot over NetworkTables and dra
 and the plan on the field.
 
 <Image src={telemetry} alt="The editor's Telemetry page showing a connection panel and the live values of a path run." />
-
-## Log a follower you run by hand
-
-```java
-PathTelemetry telemetry = new PathTelemetry("MyPath");
-
-telemetry.begin(follower);   // after follower.start(...)
-telemetry.log(follower);     // every loop
-telemetry.end();             // when it finishes or is canceled
-```
 
 ## Good to know
 
@@ -109,5 +99,5 @@ telemetry.end();             // when it finishes or is canceled
 
 ## More
 
-- [PathTelemetry](/reference/wpilib/pathtelemetry/): every entry with its type.
+- [PathCommand](/reference/myelin/pathcommand/): the commands that log these.
 - [Tuning](/guides/tuning/): uses these plots.

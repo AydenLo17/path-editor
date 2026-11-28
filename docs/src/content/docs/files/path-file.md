@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-A path file holds one drawn path. The editor writes `<name>.path.json` into `deploy/paths/`, and `PathLibrary.loadAll()` reads every one at boot.
+A path file holds one drawn path. The editor writes `<name>.path.json` into `deploy/paths/`, and `Myelin.load` reads every one at boot.
 
 ## An example
 
@@ -58,7 +58,7 @@ Positions are in meters in the [field frame](/concepts/field-frame/): the origin
 | `facePointZones` | list | | empty | The heading |
 | `constraintZones` | list | | empty | The speed plan |
 | `events` | list | | empty | The follower |
-| `startFootprint` | string | | `"bumpers"` | The editor's checks and `PathLibrary` |
+| `startFootprint` | string | | `"bumpers"` | The editor's checks and `Myelin.load` |
 | `maxMetersPerSecond` | number | m/s | no cap | The speed plan |
 | `maxMetersPerSecondSquared` | number | m/s² | no cap | The speed plan: speeding up and braking |
 | `startMetersPerSecond` | number | m/s | 0 | The speed plan |
@@ -132,7 +132,7 @@ A **footprint** is the robot's outline seen from above, named in [robot.json](/f
 - **`"bumpers"` always exists** and means the bumpers alone.
 - **`startFootprint`** is the outline at the start of the path. An event's `footprint` changes it from that event on.
 - **They do not change how the path is followed.** The editor uses them to check clearance.
-- **A name that robot.json does not have** fails at boot, in `PathLibrary.loadAll()`.
+- **A name that robot.json does not have** fails at boot, in `Myelin.load`.
 
 ## Schema versions
 

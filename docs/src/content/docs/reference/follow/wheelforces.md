@@ -7,7 +7,7 @@ sidebar:
 
 `frc.team5712.path.follow.WheelForces` works out the push each wheel needs to give the robot an acceleration, which is the feed-forward that goes to the drivetrain next to the velocity.
 
-Robot code usually does not make one: the follow commands make their own once you call `withWheelForces` on [`Pathfinding`](/reference/wpilib/pathfinding/) or [`FollowPathCommand`](/reference/wpilib/followpathcommand/). The guide is [Wheel forces](/guides/wheel-forces/).
+Robot code usually does not make one: the library makes its own once you call `withWheelForces` on [`Myelin`](/reference/myelin/myelin/). The guide is [Wheel forces](/guides/wheel-forces/).
 
 ## Example
 
@@ -16,7 +16,7 @@ Robot code usually does not make one: the follow commands make their own once yo
 // These are the default robot's. Use the robot's own.
 double[] moduleX = {0.29, 0.29, -0.29, -0.29};   // forward, m
 double[] moduleY = {0.29, -0.29, 0.29, -0.29};   // left, m
-WheelForces forces = new WheelForces(paths.robot(), moduleX, moduleY);
+WheelForces forces = new WheelForces(myelin.robot(), moduleX, moduleY);
 
 // Every loop, after follower.step(...)
 double[][] f = forces.forAcceleration(follower.commandedAcceleration(), pose.headingRadians());
@@ -73,8 +73,8 @@ their turning effort about the center = inertia · spin acceleration
 
 ## Good to know
 
-- **Teleop and the assists have their own.** [`DriveLimiter`](/reference/wpilib/drivelimiter/) and [`RailDrive`](/reference/wpilib/raildrive/) each have a `wheelForces(moduleLocations, heading)` method that does the same.
-- **The drivetrain takes the result** through [`WheelForceDrive`](/reference/wpilib/wheelforcedrive/).
+- **Teleop and the assists use the same one.** [`DriverAssist`](/reference/myelin/driverassist/) sends each loop's forces itself once `withWheelForces` is set.
+- **The drivetrain takes the result** through [`WheelForceDrive`](/reference/myelin/wheelforcedrive/).
 
 :::caution
 Friction is not included, and neither is the effort to spin up the motors' own rotors. The forces are what the floor must give the robot and nothing more. The drive motors' velocity loops and static gain, kS, cover the rest.

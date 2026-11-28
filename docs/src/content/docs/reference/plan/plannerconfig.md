@@ -7,14 +7,14 @@ sidebar:
 
 `PlannerConfig` is the record of settings a `Pathfinder` is built with: how big the robot is, how much room to leave, how carefully to check, and how fast the planned paths may go.
 
-Most teams never write one in code. `PathLibrary.loadAll()` builds it from `robot.json` with `fromRobotFile`, so you change the bumper size and the on-the-fly speed caps by editing the [robot file](/files/robot-file/) in the editor. See [Pathfinding](/guides/pathfinding/).
+Most teams never write one in code. `Myelin.load` builds it from `robot.json` with `fromRobotFile`, so you change the bumper size and the on-the-fly speed caps by editing the [robot file](/files/robot-file/) in the editor. See [Pathfinding](/guides/pathfinding/).
 
 Package: `frc.team5712.path.plan`.
 
 ## Example
 
 ```java
-// what PathLibrary does: the defaults with the robot file's bumpers and speed caps
+// what Myelin.load does: the defaults with the robot file's bumpers and speed caps
 // text is the contents of robot.json as a string
 Map<String, Object> robotJson = PathFile.asMap(Json.parse(text), "robot.json");
 PlannerConfig config = PlannerConfig.fromRobotFile(robotJson);
@@ -97,7 +97,7 @@ Every key is optional.
 - **The speed caps are caps.** The speed plan still applies the robot's own traction and motor limits from its `RobotConfig`, so a value above what the robot can do changes nothing.
 - **A wider margin closes gaps.** With the 0.85 m robot, the 0.15 m margin closes any gap under 1.5 m. The 0.05 m plan still gets through gaps down to 1.3 m.
 - **The `with` methods go through the constructor**, so they throw the same `IllegalArgumentException` for a bad value.
-- **`fromRobotFile` does not read the `footprints` list.** `Footprint.fromRobotFile` does that, and `PathLibrary` combines the two with `withFootprint`.
+- **`fromRobotFile` does not read the `footprints` list.** `Footprint.fromRobotFile` does that, and `Myelin.load` combines the two with `withFootprint`.
 
 :::note
 `withFootprint` does not change `bumperLengthMeters` or `bumperWidthMeters`. The pathfinder uses the footprint for growing and sweeping, and the bumper size only for the fallback graph of a footprint that reaches further than the bumpers. See [Footprints](/concepts/footprints/).
@@ -107,4 +107,4 @@ Every key is optional.
 
 - [On-the-fly paths](/concepts/on-the-fly/): how the two margins are chosen between.
 - [Pathfinder](/reference/plan/pathfinder/) and [Footprint](/reference/core/footprint/): what the settings feed.
-- [Robot file](/files/robot-file/) and [PathLibrary](/reference/wpilib/pathlibrary/): where the settings come from.
+- [Robot file](/files/robot-file/) and [Myelin](/reference/myelin/myelin/): where the settings come from.

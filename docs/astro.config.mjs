@@ -38,6 +38,23 @@ export default defineConfig({
     '/start/overview/': `${base.replace(/\/$/, '')}/`,
     '/concepts/overview/': `${base.replace(/\/$/, '')}/`,
     '/guides/tag-alignment/': `${base.replace(/\/$/, '')}/guides/moving-goals/`,
+    // the robot-code package was renamed and shrunk (lib/MIGRATION.md)
+    ...Object.fromEntries(
+      Object.entries({
+        pathlibrary: 'myelin',
+        pathfinding: 'myelin',
+        followpathcommand: 'pathcommand',
+        pathfindcommand: 'pathcommand',
+        drivelimiter: 'driverassist',
+        raildrive: 'driverassist',
+        taggoal: 'taggoal',
+        piecemap: 'piecemap',
+        wheelforcedrive: 'wheelforcedrive',
+        'name-ids': 'name-ids',
+        pathtelemetry: 'myelin',
+        conversions: 'myelin',
+      }).map(([from, to]) => [`/reference/wpilib/${from}/`, `${base.replace(/\/$/, '')}/reference/myelin/${to}/`]),
+    ),
   },
   markdown: { processor: unified({ remarkPlugins: [withBase] }) },
   integrations: [
@@ -162,7 +179,7 @@ export default defineConfig({
         {
           label: 'Reference',
           items: [
-            group('wpilib: robot code', 'reference/wpilib', true),
+            group('myelin: robot code', 'reference/myelin', true),
             group('follow: the follower', 'reference/follow', true),
             group('plan: on the fly', 'reference/plan', true),
             group('core: the path maths', 'reference/core', true),

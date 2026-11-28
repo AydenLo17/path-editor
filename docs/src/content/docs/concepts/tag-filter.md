@@ -9,7 +9,7 @@ A real field is built by hand, so a scoring element can sit a few centimeters fr
 [`TagFilter`](/reference/follow/tagfilter/) measures the goal from the tag itself: it filters the camera's
 sightings of one tag into a steady pose to drive to.
 
-Robot code uses it through [`TagGoal`](/reference/wpilib/taggoal/).
+Robot code uses it through [`TagGoal`](/reference/myelin/taggoal/).
 
 ## What it does
 
@@ -70,4 +70,4 @@ The library has not run on a real robot, so the noise model has not been compare
 
 - [Goals from a camera](/guides/moving-goals/#align-on-a-tag): the robot code.
 - [`TagFilter`](/reference/follow/tagfilter/)
-- [`TagGoal`](/reference/wpilib/taggoal/)
+- [`TagGoal`](/reference/myelin/taggoal/)

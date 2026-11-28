@@ -32,11 +32,11 @@ Paths are drawn for blue. On red, each loop the follower does this:
 Nothing is rebuilt, so the blue [speed plan](/concepts/speed-plan/) is the red plan.
 
 ```java
-// BLUE on blue, the value you pass in on red
-FieldFrame frame = Conversions.allianceFrame(FieldFrame.RED_HALF_TURN);
+// Red is a half turn unless you say the field is mirrored
+myelin.withMirroredField();
 ```
 
-Read the alliance when the path starts, not when the auto is built. An unknown alliance counts as blue.
+Each command reads the alliance when it starts, not when the auto is built. An unknown alliance counts as blue.
 
 ## The numbers
 
@@ -54,23 +54,26 @@ you do not edit it by hand. See the [path file](/files/path-file/).
 ## WPILib alpha-7 and alpha-8
 
 :::caution
-WPILib 2027.0.0-alpha-7 and alpha-8 still report poses with the old origin at a corner of the field. Robot code
-must convert everything that crosses between WPILib and the library.
+WPILib 2027.0.0-alpha-7 and alpha-8 still report poses with the old origin at a corner of the field. Call
+`myelin.withCornerOrigin(L, W)` and the library converts everything that crosses between the two.
 :::
 
 With `L` the field's length and `W` its width in meters:
 
 | What | Direction | Conversion |
 | --- | --- | --- |
-| Poses: the measured pose, moving goals | Into the library | `(L/2 - x, W/2 - y, heading + 180 degrees)` |
+| Poses: the measured pose, goals | Into the library | `(L/2 - x, W/2 - y, heading + 180 degrees)` |
 | Velocities | Into the library and back out | `(-vx, -vy, ω)` |
+| Wheel forces | Out of the library | Every force negated |
 
 If a first run does not follow its path, check this before anything else.
 
 ## What it does not do
 
-- **It does not read the alliance.** `Conversions.allianceFrame` in the WPILib layer asks the driver station.
-- **It does not pick the symmetry.** You pass `RED_HALF_TURN` or `RED_MIRROR`.
+- **It does not read the alliance.** The commands ask the driver station, or the supplier given to
+  `myelin.withAlliance`.
+- **It does not pick the symmetry.** `RED_HALF_TURN` is the default, and `myelin.withMirroredField()` picks
+  `RED_MIRROR`.
 - **It does not flip real-world goals.** A pose from vision is taken as given. Only goals authored for blue are
   flipped.
 

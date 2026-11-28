@@ -14,7 +14,7 @@ Package: `frc.team5712.path.core`.
 ## Example
 
 ```java
-Path path = paths.get("ToReef");
+Path path = myelin.path("ToReef");
 VelocityProfile profile = path.profile();
 
 double totalSeconds = profile.totalTimeSeconds();

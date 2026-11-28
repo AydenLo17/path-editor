@@ -7,14 +7,14 @@ sidebar:
 
 `frc.team5712.path.follow.OutputLimiter` is the one limit every velocity command goes through: given a wanted velocity, it returns the closest velocity the robot can reach in one loop from the last one commanded.
 
-[`PathFollower`](/reference/follow/pathfollower/) and [`RailFollower`](/reference/follow/railfollower/) each own one. Robot code meets it in teleop through [`DriveLimiter`](/reference/wpilib/drivelimiter/), the WPILib adapter, and the guide is [The teleop limiter](/guides/teleop-limiter/).
+[`PathFollower`](/reference/follow/pathfollower/) and [`RailFollower`](/reference/follow/railfollower/) each own one. Robot code meets it in teleop through [`DriverAssist`](/reference/myelin/driverassist/), and the guide is [The teleop limiter](/guides/teleop-limiter/).
 
 ## Example
 
 ```java
 // measuredVelocity, fromTheSticks and command are FieldSpeeds:
 // m/s along x and y, and rad/s of spin, all in one frame
-OutputLimiter limiter = new OutputLimiter(paths.robot());   // robot init
+OutputLimiter limiter = new OutputLimiter(myelin.robot());   // robot init
 
 limiter.reset(measuredVelocity);                            // when the drive command starts
 

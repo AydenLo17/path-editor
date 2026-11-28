@@ -7,14 +7,14 @@ sidebar:
 
 `Path` is a path that is ready to follow: the curve, the heading plan and the speed plan, built once from a [PathSpec](/reference/core/pathspec/) and a [RobotConfig](/reference/core/robotconfig/).
 
-Most robot code never builds one by hand. `PathLibrary.loadAll()` builds one for every file in `deploy/paths/` at boot, and the commands take a path by name. See [Follow a path](/guides/follow-a-path/).
+Most robot code never builds one by hand. `Myelin.load` builds one for every file in `deploy/paths/` at boot, and the commands take a path by name. See [Follow a path](/guides/follow-a-path/).
 
 Package: `frc.team5712.path.core`.
 
 ## Example
 
 ```java
-Path path = paths.get("ToReef");            // paths is the PathLibrary
+Path path = myelin.path("ToReef");   // myelin is the loaded Myelin
 
 double meters = path.lengthMeters();
 double seconds = path.totalTimeSeconds();   // planned time for the whole path

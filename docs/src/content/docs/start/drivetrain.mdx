@@ -20,14 +20,12 @@ The library never touches a motor. It asks your drivetrain for three things each
 The drivetrain must also be a Commands v3 `Mechanism`, so the library's commands can require it.
 
 ```java
-// Once, in robot init. Every command otf makes uses these.
-Pathfinding otf = new Pathfinding(
-    paths,                                           // the PathLibrary
-    FollowerConfig.defaults(paths.robot()),          // the follower's settings
-    () -> drive.getPose(),                           // 1. the pose
-    () -> drive.getFieldVelocity(),                  // 2. the field velocity
-    velocity -> drive.driveFieldVelocity(velocity),  // 3. a way to drive
-    FieldFrame.RED_HALF_TURN);                       // how a blue path becomes a red one
+// Once, in the drivetrain's constructor. Every command myelin makes uses these.
+Myelin myelin = Myelin.load(
+    this,                                       // the drivetrain, the Mechanism every command requires
+    () -> getPose(),                            // 1. the pose
+    () -> getFieldVelocity(),                   // 2. the field velocity
+    velocity -> driveFieldVelocity(velocity));  // 3. a way to drive
 ```
 
 `getPose`, `getFieldVelocity` and `driveFieldVelocity` are your methods, not the library's.
@@ -67,51 +65,27 @@ origin at the blue corner with +X toward the red wall.
 
 <FieldFrames />
 
-:::danger[Convert all of it, or none of it]
-On alpha-7 or alpha-8, convert every value that crosses between your robot and the library: the pose in, the
-velocity in, the velocity out, every goal, and the wheel forces if you send them. Converting the pose alone
-drives the robot away from the path.
+On alpha-7 or alpha-8, tell the library once, right after `load`.
+
+```java
+// The field's length, blue wall to red wall, and its width, in meters
+myelin.withCornerOrigin(FIELD_LENGTH, FIELD_WIDTH);
+```
+
+:::caution[Add this call on alpha-7 and alpha-8]
+Without it the library reads a corner pose as a center pose, and the robot drives away from the path.
 :::
 
-| Crossing | Conversion |
+The library then converts everything that crosses. Your code keeps writing poses the way your robot does.
+
+| Crossing | What the library does |
 | --- | --- |
-| A pose, either direction | `(L/2 - x, W/2 - y, heading + 180°)` |
-| A field velocity, either direction | `(-vx, -vy, omega)` |
-| Wheel forces, field-relative | each one negated |
+| The pose it reads, and every goal you give it | `(L/2 - x, W/2 - y, heading + 180°)` |
+| The velocity it reads and the velocity it sends | `(-vx, -vy, omega)` |
+| Wheel forces it sends | each one negated |
 
-`L` and `W` are the field's length and width. One helper does both directions.
-
-```java
-public final class CenterFrame {
-  /** A pose in the other frame: the same spot, the same way round. */
-  public static Pose2d convert(Pose2d pose) {
-    return new Pose2d(
-        FIELD_LENGTH / 2.0 - pose.getX(),
-        FIELD_WIDTH / 2.0 - pose.getY(),
-        pose.getRotation().plus(Rotation2d.PI));
-  }
-
-  /** A field-relative velocity in the other frame: x and y point the other way, the spin is the same. */
-  public static ChassisVelocities convert(ChassisVelocities fieldVelocity) {
-    return new ChassisVelocities(-fieldVelocity.vx, -fieldVelocity.vy, fieldVelocity.omega);
-  }
-}
-```
-
-Convert in one place, the wiring.
-
-```java
-Pathfinding otf = new Pathfinding(
-    paths,
-    FollowerConfig.defaults(paths.robot()),
-    () -> CenterFrame.convert(drive.getPose()),                           // pose in
-    () -> CenterFrame.convert(drive.getFieldVelocity()),                  // velocity in
-    velocity -> drive.driveFieldVelocity(CenterFrame.convert(velocity)),  // velocity out
-    FieldFrame.RED_HALF_TURN);
-```
-
-Goals you pass in need it too: `otf.to(drive, CenterFrame.convert(goal))`. When WPILib moves its origin to the center, delete the helper. [The field frame](/concepts/field-frame/) has the
-background.
+`L` and `W` are the field's length and width. When WPILib moves its origin to the center, delete the call.
+[The field frame](/concepts/field-frame/) has the background.
 
 ## Optional extras
 

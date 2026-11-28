@@ -28,15 +28,16 @@ Name each footprint in [the robot file](/files/robot-file/). The footprint `bump
 2. From the event on, the editor draws the new outline. Its clearance checks, its optimizer and its Route around
    tool all use it.
 3. When a later event switches to a smaller outline, the editor keeps the larger one for its `retractSeconds`.
-4. At boot, `PathLibrary.loadAll()` builds a [pathfinder](/concepts/pathfinder/) pair for each footprint. It
+4. At boot, `Myelin.load` builds a [pathfinder](/concepts/pathfinder/) pair for each footprint. It
    stops the robot program if a path names a footprint that `robot.json` does not have.
 5. The pathfinder grows every obstacle by the footprint's reach, the distance from the center to the outline's
    far corner. Then it sweeps the footprint itself along the finished path.
-6. Robot code chooses the footprint with `withFootprint`. Without it, commands plan with `bumpers`.
+6. Robot code chooses the footprint with `withFootprint`, on `myelin` for every command or on one command.
+   Without it, commands plan with `bumpers`.
 
 ```java
 // Read when each command starts
-otf.withFootprint(() -> intake.isOut() ? "intakeOut" : "bumpers");
+myelin.withFootprint(() -> intake.isOut() ? "intakeOut" : "bumpers");
 ```
 
 ```text
@@ -74,4 +75,4 @@ A robot file that breaks these rules fails at boot with a message naming the foo
 
 - [On-the-fly paths](/concepts/on-the-fly/) and the [path file](/files/path-file/)
 - [Footprint](/reference/core/footprint/) and [Pathfinder](/reference/plan/pathfinder/)
-- [Pathfinding](/reference/wpilib/pathfinding/): `withFootprint`.
+- [Myelin](/reference/myelin/myelin/) and [PathCommand](/reference/myelin/pathcommand/): `withFootprint`.

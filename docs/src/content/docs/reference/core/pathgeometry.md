@@ -14,7 +14,7 @@ Package: `frc.team5712.path.core`.
 ## Example
 
 ```java
-PathGeometry geometry = paths.get("ToReef").geometry();
+PathGeometry geometry = myelin.path("ToReef").geometry();
 
 GeometrySample middle = geometry.sample(geometry.lengthMeters() / 2.0);
 double curvature = middle.curvature();                     // 1/m

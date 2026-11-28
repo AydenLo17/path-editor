@@ -27,7 +27,7 @@ on a robot. Treat every value as a default, not a recommendation.
    0 m/s.
 3. **Along.** The speed is the part of the driver's stick velocity that points along the line.
 4. Getting onto the rail has first claim on speed. The along speed gets what is left.
-5. **Heading.** `Rail.through` leaves the heading to the driver. `rail.withHeading(radians)` locks it.
+5. **Heading.** `Rail.through` leaves the heading to the driver. `withHeading` locks it.
 6. [`RailFollower`](/reference/follow/railfollower/) sends the result through the same
    [output limiter](/concepts/output-limiter/) teleop uses.
 
@@ -87,4 +87,4 @@ simulated drivetrain.
 - [Rails](/guides/rails/): the robot code.
 - [`Rail`](/reference/follow/rail/), [`RailLaw`](/reference/follow/raillaw/) and
   [`RailFollower`](/reference/follow/railfollower/)
-- [`RailDrive`](/reference/wpilib/raildrive/)
+- [`DriverAssist`](/reference/myelin/driverassist/) and the robot-code [`Rail`](/reference/myelin/rail/)

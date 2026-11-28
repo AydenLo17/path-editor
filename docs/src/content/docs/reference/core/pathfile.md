@@ -7,7 +7,7 @@ sidebar:
 
 `PathFile` reads a `.path.json` file into a [PathSpec](/reference/core/pathspec/) and writes a spec back out.
 
-Most students never call it. `PathLibrary.loadAll()` calls `PathFile.read` on every file in `deploy/paths/` at boot. Use it directly to load one file in a test, or to write a path that was made in code.
+Most students never call it. `Myelin.load` calls `PathFile.read` on every file in `deploy/paths/` at boot. Use it directly to load one file in a test, or to write a path that was made in code.
 
 Package: `frc.team5712.path.core`.
 
@@ -100,7 +100,7 @@ All three throw `IllegalArgumentException` when the content is not a usable path
 - **Small edits make small git diffs.** The writer prints every number to 5 decimal places with keys in a fixed order. Angles are in degrees in the file and in radians everywhere else.
 - **Writing always gives schema `SCHEMA`**, whatever schema the spec was read from.
 - **Numbers go through `Json.fixed5`**, which throws `IllegalArgumentException` for `NaN` or an infinite value. Values that are not set are left out of the file, so that does not happen for an automatic tangent or a limit with no cap.
-- **Who uses the helpers.** The reader uses the frame helpers on older files, and `PathLibrary` uses `turnedMeters` on named points from an older project file. Other readers in the library share the JSON helpers.
+- **Who uses the helpers.** The reader uses the frame helpers on older files, and `Myelin.load` uses `turnedMeters` on named points from an older project file. Other readers in the library share the JSON helpers.
 
 :::note
 The class is called `PathFile`, and its file methods take a `java.nio.file.Path`. That is Java's file path type, not the library's [Path](/reference/core/path/). If a file imports both, write one of them with its full package name.

@@ -7,13 +7,13 @@ sidebar:
 
 `frc.team5712.path.follow.RailFollower` drives the driver assists: each loop a [`RailLaw`](/reference/follow/raillaw/) says what velocity to want, and an [`OutputLimiter`](/reference/follow/outputlimiter/) decides how fast the robot may get there.
 
-Robot code uses [`RailDrive`](/reference/wpilib/raildrive/), which wraps a `RailFollower` with WPILib's `Pose2d` and `ChassisVelocities`. Use `RailFollower` directly only outside WPILib. The guides are [Rails](/guides/rails/) and [Intake assist](/guides/intake-assist/).
+Robot code uses [`DriverAssist`](/reference/myelin/driverassist/), which wraps a `RailFollower` with WPILib's `Pose2d` and `ChassisVelocities`. Use `RailFollower` directly only outside WPILib. The guides are [Rails](/guides/rails/) and [Intake assist](/guides/intake-assist/).
 
 ## Example
 
 ```java
 // Use one frame throughout: the rail, the pose and the stick velocity are all in it
-RailFollower rails = new RailFollower(FollowerConfig.defaults(paths.robot()));   // robot init
+RailFollower rails = new RailFollower(FollowerConfig.defaults(myelin.robot()));   // robot init
 
 rails.reset(measuredVelocity);                                                   // when the command starts
 
@@ -26,7 +26,7 @@ FieldSpeeds acceleration = rails.commandedAcceleration();                       
 
 | Constructor | What it does |
 | --- | --- |
-| `RailFollower(FollowerConfig config)` | Makes the `RailLaw` from `config` and an `OutputLimiter` from `config.robot()`. The limiter is the public one, `new OutputLimiter(robot)`, so its budget is the robot's traction limit, the same as plain teleop through [`DriveLimiter`](/reference/wpilib/drivelimiter/). |
+| `RailFollower(FollowerConfig config)` | Makes the `RailLaw` from `config` and an `OutputLimiter` from `config.robot()`. The limiter is the public one, `new OutputLimiter(robot)`, so its budget is the robot's traction limit. |
 
 ## Methods
 
@@ -42,6 +42,7 @@ Every `step` returns the velocity to command, in m/s and rad/s, already through 
 | `step(FieldSpeeds driver, FieldSpeeds nudge, double dt)` | `FieldSpeeds` | One loop of the driver's velocity turned by a nudge from [`PieceAssist.nudge`](/reference/follow/pieceassist/). The nudge is added, then the result is scaled back to the driver's own speed. The spin rate is the driver's. A driver speed of zero gives a wanted velocity of zero. |
 | `wanted()` | `FieldSpeeds` | What was wanted on the last step, before the limiter. |
 | `command()` | `FieldSpeeds` | The last command. |
+| `limiterAcceleration()` | `FieldSpeeds` | The change the limiter made on the last step, as an acceleration: m/s² along x and y and rad/s² of spin. It is the feed-forward for plain driving with `step(driver, dt)`, and the same value `OutputLimiter.acceleration()` gives. |
 | `commandedAcceleration()` | `FieldSpeeds` | The acceleration the last step calls for: m/s² along x and y and rad/s² of spin, in field directions. For [`WheelForces`](/reference/follow/wheelforces/). |
 
 ### Parameters of step

@@ -7,7 +7,7 @@ sidebar:
 
 `PathEvent` is a record for a named event at one place on a path, which the follower fires once as the robot passes.
 
-You bind events by name with `PathLibrary.bindEvent` and never handle `PathEvent` objects to do that. See [Events](/guides/events/). You construct one only when you build a [PathSpec](/reference/core/pathspec/) by hand.
+You bind events by name with `Myelin.on` and never handle `PathEvent` objects to do that. See [Events](/guides/events/). You construct one only when you build a [PathSpec](/reference/core/pathspec/) by hand.
 
 Package: `frc.team5712.path.core`.
 
@@ -64,7 +64,7 @@ Both throw `IllegalArgumentException` when `name` is null or blank, when both pl
 - **Events are authored in the editor** and saved in the path file.
 
 :::note
-`PathLibrary.loadAll()` fails at boot if an event names a footprint that robot.json does not define.
+`Myelin.load` fails at boot if an event names a footprint that robot.json does not define.
 :::
 
 ## More

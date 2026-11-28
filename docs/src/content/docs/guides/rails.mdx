@@ -14,41 +14,38 @@ is held, and letting go of the button is how the driver gets off it.
 ## Define a rail
 
 ```java
-// Through (3.0, 1.2), running along the field's +X
-Rail rail = RailDrive.rail(new Translation2d(3.0, 1.2), Rotation2d.ZERO)
-    .withHeading(Math.toRadians(180))   // also hold this heading, radians
-    .between(-1.5, 2.0)                 // stop 1.5 m before the point and 2 m after it
+// Written for the blue alliance. Through (3.0, 1.2), running along the field's +X
+Rail rail = Rail.through(new Translation2d(3.0, 1.2), Rotation2d.ZERO)
+    .withHeading(Rotation2d.k180deg)    // also hold this heading
+    .withEnds(-1.5, 2.0)                // stop 1.5 m before the point and 2 m after it
     .withPullIn(0.5);                   // how hard it pulls the robot on
 ```
 
 | Method | What it sets | Without it |
 | --- | --- | --- |
-| `RailDrive.rail(point, direction)` | The line: any point on it, and which way it runs | |
-| `withHeading(radians)` | A heading to hold while on the rail | The driver turns the robot |
-| `between(start, end)` | The rail's ends, as distances along it from the point, meters | The rail is endless |
+| `Rail.through(point, direction)` | The line: any point on it, and which way it runs | |
+| `Rail.between(from, to)` | The line from one spot to another, ending at both | |
+| `withHeading(heading)` | A heading to hold while on the rail | The driver turns the robot |
+| `withEnds(start, end)` | The rail's ends, as distances along it from the point, meters | `through` is endless |
 | `withPullIn(share)` | How fast the robot is pulled onto the line | It is pulled on as fast as the robot can go |
+| `asWritten()` | The rail is in the same place on either alliance | It is turned for red |
 
 ## Drive on it
 
 ```java
-RailDrive assist = new RailDrive(FollowerConfig.defaults(paths.robot()));   // robot init
+DriverAssist assist = myelin.driverAssist();   // one per command, made in its constructor
 
-assist.reset(drive.getFieldVelocity());                                     // when the command starts
+assist.reset();                                // when the command starts
 
-// every loop
-Pose2d pose = drive.getPose();
-ChassisVelocities commanded = assist.onRail(rail, pose, fromTheSticks, maxSpeed, dt);
-double[][] forces = assist.wheelForces(drive.getModuleLocations(), pose.getRotation());
-drive.driveFieldVelocity(commanded, forces[0], forces[1]);
+// Every loop. This sends the command to the drivetrain and returns what it sent.
+ChassisVelocities sent = assist.driveOnRail(rail, fromTheSticks, maxSpeed);
 ```
 
-| Argument to `onRail` | Meaning |
+| Argument to `driveOnRail` | Meaning |
 | --- | --- |
 | `rail` | The line |
-| `pose` | The robot's field pose |
 | `fromTheSticks` | The driver's wanted velocity, field-relative, exactly as teleop builds it |
-| `maxSpeed` | The top speed, m/s |
-| `dt` | Seconds since the last loop |
+| `maxSpeed` | The robot's top speed at full stick, m/s |
 
 ## What the driver feels
 
@@ -60,7 +57,7 @@ drive.driveFieldVelocity(commanded, forces[0], forces[1]);
 | Away from the line, when off it | Ignored |
 | Released, when off it | The robot still settles onto the line, at 0.5 m/s |
 
-At the ends set by `between`, the robot stops.
+At the rail's ends, the robot stops.
 
 ## Pick a pull-in
 
@@ -84,12 +81,14 @@ speed first, with the driver ready to let go of the button.
 
 ## Good to know
 
-- **A rail knows nothing about alliances.** If you write it for blue, flip it yourself when the command starts.
+- **A rail is turned for red** when `assist.reset()` runs. Write it for blue, or add `asWritten()`.
+- **Do not call the drivetrain yourself.** `driveOnRail` sends the velocity, and the
+  [wheel forces](/guides/wheel-forces/) once they are turned on.
 - **The result is already limited**, by the limiter that teleop and the paths use.
 - **`assist.wanted()`** gives what the rail asked for before limiting, for a log.
 
 ## More
 
 - [The rail law](/concepts/rail-law/): the across and along parts and their limits.
-- [RailDrive](/reference/wpilib/raildrive/) and [Rail](/reference/follow/rail/): every method.
-- [Intake assist](/guides/intake-assist/): the other assist `RailDrive` provides.
+- [DriverAssist](/reference/myelin/driverassist/) and [Rail](/reference/myelin/rail/): every method.
+- [Intake assist](/guides/intake-assist/): the other assist `DriverAssist` provides.

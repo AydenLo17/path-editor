@@ -10,15 +10,14 @@ import Scene from '../../../components/Scene.astro';
 With a `field.json` in `deploy/paths`, every on-the-fly command routes round the field's obstacles. Nothing
 changes in the call.
 
-<Scene name="pathfind" caption="otf.to with a field file loaded, on the 2026 field. The planner grows the obstacles, finds the shortest route, smooths it and drives it. Real follower, simulated drivetrain." />
+<Scene name="pathfind" caption="myelin.driveTo with a field file loaded, on the 2026 field. The planner grows the obstacles, finds the shortest route, smooths it and drives it. Real follower, simulated drivetrain." />
 
 ## Give the library a field
 
 Mark the obstacles on the editor's **Settings** page, under Field, and save. The default is the 2026 field: both
 hubs, both towers and the four trench supports.
 
-`PathLibrary.loadAll()` reads it at boot, and a damaged file stops the robot there with a message that names it.
-`paths.hasFieldFile()` tells you whether one was found.
+`Myelin.load` reads it at boot, and a damaged file stops the robot there with a message that names it.
 
 :::caution
 Each obstacle is grown by `bumperLengthMeters` and `bumperWidthMeters` from `robot.json`. If those are missing
@@ -27,39 +26,33 @@ or wrong, the clearance is wrong. Measure the bumpers.
 
 ## Pick a command
 
-All four return a `PathfindCommand`. [Drive to a pose](/guides/drive-to-pose/) covers the first three.
+All four return a `PathCommand`. [Drive to a pose](/guides/drive-to-pose/) covers the first three.
 
 | Command | Goes to |
 | --- | --- |
-| `otf.to(drive, pose)` | A pose written for blue |
-| `otf.toPoint(drive, Points.X, heading)` | A named point from the editor |
-| `otf.toTarget(drive, supplier)` | A pose in the real field frame, read at start |
-| `otf.thenFollow(drive, Paths.X)` | The start of a drawn path, then the path |
+| `myelin.driveTo(pose)` | A pose written for blue |
+| `myelin.driveTo(Points.X, heading)` | A named point from the editor |
+| `myelin.driveToMeasured(supplier)` | A pose in the real field frame, read at start |
+| `myelin.driveToThenFollow(Paths.X)` | The start of a drawn path, then the path |
 
 ## Pathfind into a drawn path
 
 ```java
 // Plans to the path's first waypoint, arriving along its start direction at its start speed.
 // Then the path runs, with its events.
-Command score = otf.thenFollow(drive, Paths.TO_REEF);
+Command score = myelin.driveToThenFollow(Paths.TO_REEF);
 ```
 
 A path that starts at rest gets a stop at the hand-over. A path that starts moving gets a rolling one.
 
-## Change when it re-plans
+## When it re-plans
 
-| Trigger | Default | Change it with |
-| --- | --- | --- |
-| The robot is knocked further than this off the path | 0.2 m | `replanAbove(meters)` |
-| You ask | | `replan()` |
+| Trigger | Limit |
+| --- | --- |
+| The robot is knocked off the path | More than 0.2 m, at most once every half second |
+| A [moving goal](/guides/moving-goals/) moves | More than 10 cm, at most once every 0.2 s |
 
-```java
-// Re-plan when the robot is more than 0.3 m off the path.
-// replanAbove(Double.POSITIVE_INFINITY) turns this off, so it only re-plans when asked.
-PathfindCommand toSpot = otf.to(drive, goal).replanAbove(0.3);
-```
-
-A re-plan starts from where the robot is and the speed it is going, at most once every half second.
+A re-plan starts from where the robot is and the speed it is going.
 
 ## Allow for a mechanism that sticks out
 
@@ -67,12 +60,14 @@ A **footprint** is a named outline: the bumpers plus how far a mechanism reaches
 `robot.json`.
 
 ```java
-// Read once, when a command starts. On otf it applies to every command built afterward.
-otf.withFootprint(() -> intake.isOut() ? "intakeOut" : "bumpers");
+// Read when a command starts. It applies to every command.
+myelin.withFootprint(() -> intake.isOut() ? "intakeOut" : "bumpers");
+
+// Or for one command
+Command toSpot = myelin.driveTo(goal).withFootprint(() -> "intakeOut");
 ```
 
-`"bumpers"` is always available, and `paths.footprintNames()` lists the rest. An unknown name throws
-`NoSuchElementException`.
+`"bumpers"` is always available. An unknown name throws `NoSuchElementException` when the command starts.
 
 ## Check the plan
 

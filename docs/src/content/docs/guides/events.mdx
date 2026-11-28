@@ -23,25 +23,18 @@ Do this once, in robot init. A binding covers every path that uses the name.
 ```java
 import static frc.robot.PathEditorNames.*;
 
-paths.bindEvent(Events.INTAKE_DOWN, intake.lower())   // Events.X is generated from the name
-     .bindEvent(Events.SHOOT, shooter.shoot())
-     .requireAllEventsBound();                        // a forgotten event fails here, at boot
+myelin.on(Events.INTAKE_DOWN, intake.lower())   // Events.X is generated from the name
+      .on(Events.SHOOT, shooter.shoot())
+      .requireAllEventsBound();                 // a forgotten event fails here, at boot
 ```
 
-Commands from `otf.follow` and `otf.thenFollow` pick these up on their own.
+Commands from `myelin.follow` and `myelin.driveToThenFollow` pick these up on their own. There is no binding
+for one path only.
 
 :::tip
 Always end with `requireAllEventsBound()`. Without it, an event nobody bound does nothing, and you find out
 mid-match.
 :::
-
-## Bind it for one path only
-
-```java
-// Wins over the library's binding, for this command
-Command toReef = otf.follow(drive, Paths.TO_REEF)
-    .onEvent(Events.SHOOT, shooter.shootLow());
-```
 
 ## When it fires
 
@@ -73,4 +66,4 @@ An event's command must not require the drivetrain. The path already holds it.
 ## More
 
 - [Path events](/concepts/path-events/): the timing inside the follower.
-- [PathLibrary](/reference/wpilib/pathlibrary/): `bindEvent`, `eventNames`, `unboundEventNames`.
+- [Myelin](/reference/myelin/myelin/): `on`, `eventNames`, `unboundEventNames`.

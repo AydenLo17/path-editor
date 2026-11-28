@@ -7,7 +7,7 @@ sidebar:
 
 `frc.team5712.path.follow.Rail` is a record that describes a line the robot is held to, like a train on a rail: under a trench, along a scoring platform, or through a game piece.
 
-Robot code makes a `Rail` and passes it to `onRail` on [`RailDrive`](/reference/wpilib/raildrive/) every loop. `RailDrive.rail(point, direction)` makes one from a `Translation2d` and a `Rotation2d`. The guide is [Rails](/guides/rails/).
+Robot code makes a [`frc.team5712.myelin.Rail`](/reference/myelin/rail/) instead, from a `Translation2d` and a `Rotation2d`: that class wraps this record, and [`DriverAssist`](/reference/myelin/driverassist/) turns it into one each time it is reset. Use this record directly only outside WPILib. The guide is [Rails](/guides/rails/).
 
 ## Example
 
@@ -65,7 +65,7 @@ A `Rail` cannot be changed. Each method that returns a `Rail` returns a new one 
 
 ## Good to know
 
-- **A rail is in whatever frame the robot's pose is in.** It knows nothing about the field's walls or alliances.
+- **A rail is in whatever frame the robot's pose is in.** It knows nothing about the field's walls or alliances. The turn for red is done by `frc.team5712.myelin.Rail`.
 - **With a `pullIn` of 0.5**, a driver at 4 m/s along the rail is pulled in at 2 m/s at most. The robot slides on at a fixed angle, `atan(pullIn)`, and joins the line about `how far off ÷ pullIn` farther along.
 - **With a `pullIn` set, the rail still pulls at up to 0.5 m/s when the stick is released**, and the driver's own push toward the line counts in full.
 - **The `pullIn` share is a feel number.** It has not been reviewed with a driver on a robot.

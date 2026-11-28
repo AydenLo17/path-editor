@@ -1,0 +1,165 @@
+---
+title: Myelin
+description: The path library wired to one drivetrain. It loads deploy/paths at boot and builds every path command.
+sidebar:
+  order: 1
+---
+
+`Myelin` loads everything in `deploy/paths` once, when the robot program starts, wires it to your drivetrain, and builds every path command after that.
+
+You meet it in the drivetrain's constructor, and every other class in `frc.team5712.myelin` takes one or comes out of one. [Project files](/start/project-files/) describes the folder.
+
+## Example
+
+```java
+import static frc.robot.PathEditorNames.*;   // written by the editor on every save
+import frc.team5712.myelin.*;
+
+// Drivetrain constructor. getPose, getFieldVelocity and driveFieldVelocity are your own
+// drivetrain's methods. See /start/drivetrain/.
+Myelin myelin = Myelin.load(
+    drive,                                             // the mechanism every command requires
+    () -> drive.getPose(),                             // where the robot is
+    () -> drive.getFieldVelocity(),                    // how fast, field-relative
+    velocity -> drive.driveFieldVelocity(velocity));   // how to drive
+
+// intake.lower() and shooter.shoot() are commands from your own code
+myelin.on(Events.INTAKE_DOWN, intake.lower())
+    .on(Events.SHOOT, shooter.shoot())
+    .requireAllEventsBound();                          // fails at boot if an event has no command
+
+PathCommand toReef = myelin.follow(Paths.TO_REEF);                                // a drawn path
+PathCommand toSpot = myelin.driveTo(new Pose2d(6.0, 2.5, Rotation2d.k180deg));    // written for blue
+PathCommand toDepot = myelin.driveTo(Points.DEPOT, Rotation2d.k180deg);           // a named point
+PathCommand getThere = myelin.driveToThenFollow(Paths.TO_REEF);                   // to its start, then the path
+```
+
+## Loading
+
+Call one of these once, at boot. A bad file fails here and not on the field.
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| `static load(Mechanism drive, Supplier<Pose2d> pose, Supplier<ChassisVelocities> fieldVelocity, Consumer<ChassisVelocities> fieldOutput)` | `Myelin` | Loads the deploy directory's `paths` folder, builds everything in it, and keeps the four arguments for every command. |
+| `static load(File dir, Mechanism drive, Supplier<Pose2d> pose, Supplier<ChassisVelocities> fieldVelocity, Consumer<ChassisVelocities> fieldOutput)` | `Myelin` | The same, from any folder laid out like `deploy/paths`. |
+
+| Argument | Meaning | When it is used |
+| --- | --- | --- |
+| `drive` | The drivetrain mechanism. Every [`PathCommand`](/reference/myelin/pathcommand/) requires it. | When the scheduler asks a command for its requirements. |
+| `pose` | The robot's measured field pose, in meters, as the robot measures it. It is not turned for red. | Read when a command starts and every loop it runs. |
+| `fieldVelocity` | The robot's measured velocity, field-relative, in m/s and rad/s, in the same frame as `pose`. | Read when a command starts and every loop it runs. |
+| `fieldOutput` | Takes the velocity to drive at, field-relative, in the same frame as `pose`. | Called every loop a command runs, and with zero when it stops. Not called once `withWheelForces` is set. |
+
+## Options
+
+Each returns the same `Myelin`, so they chain after `load`.
+
+| Method | Default | What it does |
+| --- | --- | --- |
+| `withWheelForces(Translation2d[] moduleLocations, WheelForceDrive drive)` | Velocity only, through `fieldOutput`. | Each loop [`drive`](/reference/myelin/wheelforcedrive/) gets the velocity and each wheel's force in newtons, and `fieldOutput` is no longer called. `moduleLocations` are in meters, in the drivetrain's module order. It reaches commands that were already built. Throws `IllegalArgumentException` if the array is empty or every module is at the same place. |
+| `withSettings(UnaryOperator<FollowerConfig.Builder> change)` | `FollowerConfig.defaults(robot())` | Changes the follower's [settings](/reference/follow/followerconfig/), for example `s -> s.latencySeconds(0.07).easeInPerSecond(8)`. Applies to commands and driver assists made after the call. |
+| `withMirroredField()` | Red is blue turned half a turn. | For a field that is mirrored between the alliances: red is blue reflected. Read as each command starts. |
+| `withCornerOrigin(double fieldLengthMeters, double fieldWidthMeters)` | Origin at the field center, +X toward the blue wall. | For a robot whose poses are written from the blue alliance's corner with +X toward the red wall. The library converts the poses and velocities it reads, the goals it is given, and the velocities and forces it sends. `fieldLengthMeters` is blue wall to red wall, `fieldWidthMeters` is across. |
+| `withFootprint(Supplier<String> footprintName)` | `"bumpers"` | Planned paths plan with this [footprint](/concepts/footprints/) from `robot.json`. Read once, as each command starts. A name `robot.json` does not have throws `NoSuchElementException` then. |
+| `withClock(DoubleSupplier seconds)` | `Timer.getTimestamp()` | Replaces the clock, in seconds. Read when a command starts and every loop. For tests and replay. |
+| `withAlliance(BooleanSupplier isRed)` | The driver station's alliance. Unknown counts as blue. | Replaces the alliance lookup. Read as each command starts and when a driver assist is reset. |
+
+:::caution
+Call `withCornerOrigin` before you build any command. `driveTo` converts its pose when the command is built, so a command built before the call keeps a pose in the wrong frame.
+:::
+
+## Events
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| `on(EventId event, Command command)` | this `Myelin` | Runs `command` whenever a path fires this event, on every path that uses it. Binding the same name again replaces the earlier command. |
+| `on(String eventName, Command command)` | this `Myelin` | The same, by the event's name as the editor shows it. |
+| `requireAllEventsBound()` | this `Myelin` | Throws `IllegalStateException` listing the events with no command, if there are any. Call it after the last `on`. |
+
+## Commands
+
+Each call builds a new [`PathCommand`](/reference/myelin/pathcommand/). Build them at boot where you can.
+
+| Method | The goal is | What it does |
+| --- | --- | --- |
+| `follow(PathId path)` | The drawn path, written for blue and turned for red. | Follows a path drawn in the editor and fires its events. Nothing is planned. |
+| `follow(String pathName)` | The same. | The same, by the path file's name without `.path.json`. An unknown name throws `NoSuchElementException` when you call it. |
+| `driveTo(Pose2d blueGoal)` | A pose written for blue, turned for red when the command starts. | Plans around the obstacles in `field.json` to the pose and stops on it. With no field file it drives straight there. |
+| `driveTo(PointId point, Rotation2d heading)` | A named point and a heading, both written for blue and turned for red. | Plans to a named point from the editor, arriving at `heading`. |
+| `driveTo(String pointName, Rotation2d heading)` | The same. | The same, by the point's name as the editor shows it. An unknown name throws `NoSuchElementException` when you call it. |
+| `driveToMeasured(Supplier<Pose2d> goal)` | A pose as the robot measures it, in the frame of the robot's own pose. Never turned for red. | Plans to a pose that was measured, for example by a camera. The supplier is read when the command starts and again at each re-plan, and must return a pose every time. |
+| `driveToThenFollow(PathId path)` | The drawn path's start, written for blue and turned for red. | Plans to the start of the path, arriving along its first direction at its start speed, then follows the path. |
+| `driveToThenFollow(String pathName)` | The same. | The same, by the path file's name. An unknown name throws `NoSuchElementException` when you call it. |
+
+## Driving by hand
+
+| Method | Returns | What it does |
+| --- | --- | --- |
+| `driverAssist()` | [`DriverAssist`](/reference/myelin/driverassist/) | A new teleop helper that drives at the limits the paths use. Make one per command. |
+
+## What was loaded
+
+| Method | Returns | What it gives |
+| --- | --- | --- |
+| `path(PathId path)` | [`Path`](/reference/core/path/) | The built path, as drawn for blue, in the library's own types and frame. |
+| `path(String pathName)` | `Path` | The same, by the path file's name. Throws `NoSuchElementException`, listing the names that exist, if there is none. |
+| `robot()` | [`RobotConfig`](/reference/core/robotconfig/) | The robot's numbers from `robot.json`, or `RobotConfig.DEFAULT` if the file is absent. |
+| `settings()` | [`FollowerConfig`](/reference/follow/followerconfig/) | The follower's settings in use now. |
+| `pathNames()` | `Set<String>` | Every path loaded, by file name, sorted. |
+| `eventNames()` | `Set<String>` | Every event name the loaded paths use, sorted. |
+| `unboundEventNames()` | `Set<String>` | The event names with no command yet, sorted. |
+| `pointNames()` | `Set<String>` | Every named point loaded. Empty when there is no project file. |
+| `point(PointId point)` | `Translation2d` | A named point as the editor wrote it, in meters: for blue, from the field center, +X toward the blue wall. `withCornerOrigin` does not change it. |
+| `point(String pointName)` | `Translation2d` | The same, by the point's name. Throws `NoSuchElementException`, listing the points that exist, if there is none. |
+| `pathfinder()` | [`Pathfinder`](/reference/plan/pathfinder/) | The pathfinder over `field.json`'s obstacles for the bumpers, built at load. It works in the library's own frame. For code that plans by hand. |
+| `loadMillis()` | `double` | How long loading took, in milliseconds: building every path, then the field, the pathfinders and their warm-up. |
+
+## What load reads
+
+The steps run in this order, and the first one that fails stops the load.
+
+| Step | File | What happens | If the file is absent |
+| --- | --- | --- | --- |
+| 1 | `robot.json` | Read as the robot model, a [`RobotConfig`](/reference/core/robotconfig/). | `RobotConfig.DEFAULT` is used. |
+| 2 | every `*.path.json` | Each is read and built into a [`Path`](/reference/core/path/). The path's name is the file name without `.path.json`. | The library has no paths. |
+| 3 | `robot.json` again | The bumper size, the on-the-fly speed limits and the [footprints](/concepts/footprints/) are read. | 0.85 m square bumpers, 4 m/s and 6 m/s², bumpers only. |
+| 4 | the paths | Every footprint a path starts with, or an event switches to, must be one that `robot.json` names. | |
+| 5 | `field.json` | The obstacles are read and the [pathfinders](/concepts/pathfinder/) are built. The bumpers' pathfinders are warmed up with 40 throwaway plans each. | An open floor, 1000 m across, with no walls and no obstacles. |
+| 6 | `.pathproject.json` | The editor's named points and the Java package of the generated names are read. A named point from a project older than schema 2 is turned half a turn, `(x, y)` to `(-x, -y)`. | No named points and no names check. |
+| 7 | `PathEditorNames` | If that class is compiled into the robot program, every constant is checked against what was loaded. | No check. |
+
+## Boot failures
+
+`load` throws these, and the robot program stops at startup.
+
+| Exception | Message starts with | Meaning |
+| --- | --- | --- |
+| `IllegalStateException` | `path <file>:` | That path file could not be read or built. The rest of the message is the reason. |
+| `IllegalStateException` | `robot.json has no such footprint:` | A path starts with a footprint, or an event switches to one, that `robot.json` does not list. The message names each path and event, and lists the footprints that exist. |
+| `IllegalStateException` | `field <file>:` | `field.json` is not valid. The reason follows. |
+| `IllegalStateException` | `named points in <file>:` | `.pathproject.json` could not be read. |
+| `IllegalStateException` | `<class> doesn't match deploy/paths:` | The [generated names](/files/generated-names/) are stale. Each missing constant is listed with what it wanted: a path file, an event, or a named point. Save the project in the editor, then build and deploy again. |
+| `IllegalArgumentException` | varies | `robot.json` has a bad footprint or a bumper size that is not positive. |
+| `UncheckedIOException` | | A file exists but could not be read from disk. |
+| the robot file reader's error | | `robot.json` is invalid. It fails at step 1. See [The robot file](/files/robot-file/). |
+
+:::caution
+A `deploy/paths` folder that does not exist is not an error. The library loads with no paths, and the first `follow` throws. If every path is "missing", check that the folder was deployed.
+:::
+
+## Good to know
+
+- **The library's own frame** has its origin at the field center with +X toward the blue alliance wall. `pose`, `fieldVelocity` and `fieldOutput` are in that frame unless you call `withCornerOrigin`.
+- **With `withCornerOrigin`**, write `blueGoal`, `heading` and the measured goal from the blue corner, the way the robot's own pose is written. Named points and drawn paths come from the editor and need nothing.
+- **Starting a drawn path does no path work.** The command follows the object built at load, on either alliance. Nothing is rebuilt for red.
+- **End the `on` chain with `requireAllEventsBound()`.** Without it, an event with no command does nothing and says nothing.
+- **An event's command is looked up when the event fires**, so an `on` after a command was built still counts.
+- **The alliance is read when a command starts**, not when it is built.
+- **With no `field.json` the library knows no walls.** On a real field, deploy the field file so planned paths stay inside the walls and around the obstacles.
+- **On-the-fly paths are planned at 4 m/s and 6 m/s²** unless `robot.json` sets `onTheFlyMaxMetersPerSecond` and `onTheFlyMaxMetersPerSecondSquared`.
+
+## More
+
+- [Follow a path](/guides/follow-a-path/), [Events](/guides/events/), [Driving to a pose](/guides/drive-to-pose/) and [Pathfinding](/guides/pathfinding/): the guides.
+- [Alliances](/guides/alliances/) and [The field frame](/concepts/field-frame/): written for blue, turned for red, and the corner origin.
+- [The drivetrain](/start/drivetrain/): what the library needs from `drive`.

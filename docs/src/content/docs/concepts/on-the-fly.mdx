@@ -34,7 +34,7 @@ around the field's obstacles, and plans again if the robot is knocked off it or 
 
 Smaller goal movements are handled by the follower itself. See [Moving goals](/concepts/moving-goals/).
 
-`otf.thenFollow(drive, Paths.TO_REEF)` plans to the start of a drawn path, then follows it. The on-the-fly path
+`myelin.driveToThenFollow(Paths.TO_REEF)` plans to the start of a drawn path, then follows it. The on-the-fly path
 arrives traveling along the drawn path's start direction, at its start speed.
 
 ## Which frame a goal is in
@@ -43,14 +43,14 @@ arrives traveling along the drawn path's start direction, at its start speed.
 
 | Goal | Given in | On the red alliance |
 | --- | --- | --- |
-| `otf.to(drive, pose)` | the blue frame, as authored | flipped |
-| `otf.toPoint(drive, Points.X, heading)` | the blue frame, as authored | flipped |
-| `otf.thenFollow(drive, Paths.X)` | the drawn path's start | flipped |
-| `otf.toTarget(drive, supplier)` | the real field frame | used as given |
+| `myelin.driveTo(pose)` | the blue frame, as authored | flipped |
+| `myelin.driveTo(Points.X, heading)` | the blue frame, as authored | flipped |
+| `myelin.driveToThenFollow(Paths.X)` | the drawn path's start | flipped |
+| `myelin.driveToMeasured(supplier)` | the real field frame | used as given |
 | `withMovingGoal(supplier)` | the real field frame | used as given |
 
 :::caution
-A pose from a camera is already in the real frame. Give it to `toTarget` or `withMovingGoal`, because `to` flips
+A pose from a camera is already in the real frame. Give it to `driveToMeasured` or `withMovingGoal`, because `driveTo` flips
 it on red and sends the robot to the wrong end of the field.
 :::
 
@@ -61,7 +61,7 @@ it on red and sends the robot to the wrong end of the field.
 | Wide margin | 0.15 | m | Tried first, where the field has room |
 | Main margin | 0.05 | m | Used where the wide one has no route or a long detour |
 | Wide route limit | 1.15 | times the main route | Longer than this and the main plan is used |
-| `OnTheFly.DEFAULT_REPLAN_METERS` | 0.20 | m | Off-path threshold. A command changes it with `replanAbove`. |
+| `OnTheFly.DEFAULT_REPLAN_METERS` | 0.20 | m | Off-path threshold |
 | Goal-moved threshold | 0.10 | m | Plans the whole path again |
 | `onTheFlyMaxMetersPerSecond` | 4 | m/s | Speed cap, a key in `robot.json` |
 | `onTheFlyMaxMetersPerSecondSquared` | 6 | m/s² | Cap for speeding up and slowing down, a key in `robot.json` |
@@ -84,4 +84,4 @@ without contact.
 - [Pathfinding](/guides/pathfinding/), [Drive to a pose](/guides/drive-to-pose/) and
   [Chaining paths](/guides/chaining-paths/): the robot code.
 - [OnTheFly](/reference/plan/onthefly/) and [PlanResult](/reference/plan/planresult/)
-- [Pathfinding](/reference/wpilib/pathfinding/) and [PathfindCommand](/reference/wpilib/pathfindcommand/)
+- [Myelin](/reference/myelin/myelin/) and [PathCommand](/reference/myelin/pathcommand/)

@@ -15,8 +15,7 @@ one field-relative velocity for the drivetrain.
 
 ## What it does
 
-Robot code calls `step()` once per loop until `isFinished()`
-is true.
+A [`PathCommand`](/reference/myelin/pathcommand/) calls `step()` once per loop until `isFinished()` is true.
 
 1. **Frame.** The pose, the velocity and any [moving goal](/concepts/moving-goals/) are converted into the blue
    frame with the [`FieldFrame`](/reference/core/fieldframe/) given to `start()`. The output is converted back
@@ -84,8 +83,6 @@ public and cannot be changed from robot code.
 | `CUSP_EDGE_METERS` | 0.001 m | On a path that doubles back, progress stays this far from the turning point. |
 | `GOAL_MOVE_METERS`, `GOAL_MOVE_RADIANS` | 0.02 m, 2° | A bound goal that moves this far re-plans the rest of the path. |
 | `MIN_TAIL_METERS` | 0.15 m | Within 0.3 m plus this of the goal, no re-plan: the finish handles it. |
-| `GOAL_JUMP_METERS`, `GOAL_JUMP_RADIANS` | 0.25 m, 20° | An averaged estimate this far off is a new goal, not noise. |
-| `GOAL_JUMPS_TO_RESTART` | 3 | That many in a row are needed before the average starts again. |
 
 The spin limits come from the robot file, or are 540°/s and 720°/s² when the file leaves them out.
 
@@ -103,5 +100,4 @@ It has not run on a real robot. The numbers here come from the simulator.
 
 - [Feed-forward](/concepts/feed-forward/): the acceleration the follower offers next to its velocity.
 - [`PathFollower`](/reference/follow/pathfollower/) and [`FollowerConfig`](/reference/follow/followerconfig/)
-- [`FollowPathCommand`](/reference/wpilib/followpathcommand/) and
-  [`PathfindCommand`](/reference/wpilib/pathfindcommand/): the commands that own a follower.
+- [`PathCommand`](/reference/myelin/pathcommand/): the command that owns a follower.

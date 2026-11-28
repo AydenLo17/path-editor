@@ -7,7 +7,7 @@ sidebar:
 
 `frc.team5712.path.follow.PieceAssist` picks the game piece a driver is already heading for, and works out a small sideways velocity that turns their direction to point the intake at it.
 
-Robot code uses `towardPiece` on [`RailDrive`](/reference/wpilib/raildrive/), which calls `choose` and `nudge`, remembers the piece chosen last loop, and sends the result through the limiter. The guide is [Intake assist](/guides/intake-assist/).
+Robot code uses `driveTowardPiece` on [`DriverAssist`](/reference/myelin/driverassist/), which calls `choose` and `nudge`, remembers the piece chosen last loop, and sends the result through the limiter. The guide is [Intake assist](/guides/intake-assist/).
 
 ## Example
 
@@ -79,5 +79,5 @@ The intake assist is a driver-feel feature. Its constants were set on the bench'
 ## More
 
 - [The piece assist](/concepts/piece-assist/): the idea and the numbers.
-- [`PieceMap`](/reference/wpilib/piecemap/): where the pieces usually come from.
+- [`PieceMap`](/reference/myelin/piecemap/): where the pieces usually come from.
 - [Small types](/reference/core/small-types/): `Vec2` and `FieldSpeeds`.

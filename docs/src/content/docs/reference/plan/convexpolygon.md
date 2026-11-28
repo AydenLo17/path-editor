@@ -7,7 +7,7 @@ sidebar:
 
 `ConvexPolygon` is one obstacle: a **convex** polygon, meaning one with no dents, with the geometry tests the pathfinder is built on.
 
-Robot code does not normally use it. Obstacles come from `field.json` through `FieldMap`, which `PathLibrary` loads at boot. You meet it when building a `FieldMap` in code for a test, or when reading `Pathfinder.grownObstacles()` to draw what the planner sees. See [Pathfinding](/guides/pathfinding/).
+Robot code does not normally use it. Obstacles come from `field.json` through `FieldMap`, which `Myelin.load` reads at boot. You meet it when building a `FieldMap` in code for a test, or when reading `Pathfinder.grownObstacles()` to draw what the planner sees. See [Pathfinding](/guides/pathfinding/).
 
 Package: `frc.team5712.path.plan`. All coordinates and distances are in meters.
 

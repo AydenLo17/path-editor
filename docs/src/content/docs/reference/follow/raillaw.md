@@ -7,12 +7,12 @@ sidebar:
 
 `frc.team5712.path.follow.RailLaw` says what velocity the robot should want in order to stay on a [`Rail`](/reference/follow/rail/) while the driver drives along it.
 
-Robot code uses [`RailDrive`](/reference/wpilib/raildrive/), which wraps a [`RailFollower`](/reference/follow/railfollower/), which owns a `RailLaw`. You are unlikely to call it directly, but its constants shape how a rail feels. The guide is [Rails](/guides/rails/).
+Robot code uses [`DriverAssist`](/reference/myelin/driverassist/), which wraps a [`RailFollower`](/reference/follow/railfollower/), which owns a `RailLaw`. You are unlikely to call it directly, but its constants shape how a rail feels. The guide is [Rails](/guides/rails/).
 
 ## Example
 
 ```java
-RailLaw law = new RailLaw(FollowerConfig.defaults(paths.robot()));
+RailLaw law = new RailLaw(FollowerConfig.defaults(myelin.robot()));
 
 FieldSpeeds wanted = law.wanted(
     rail, pose, lastCommand, fromTheSticks,

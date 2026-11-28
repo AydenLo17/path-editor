@@ -14,9 +14,9 @@ Package: `frc.team5712.path.sim`.
 ## Example
 
 ```java
-Path path = paths.get(Paths.TO_REEF);
+Path path = myelin.path(Paths.TO_REEF);
 // Tell the follower how late the simulated drivetrain responds
-FollowerConfig config = FollowerConfig.defaults(paths.robot()).toBuilder()
+FollowerConfig config = FollowerConfig.defaults(myelin.robot()).toBuilder()
     .latencySeconds(SimDrivetrain.responseDelaySeconds(
         SimDrivetrain.DEFAULT_LATENCY_SECONDS, SimDrivetrain.DEFAULT_LAG_SECONDS))
     .build();

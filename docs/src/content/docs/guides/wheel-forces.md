@@ -28,20 +28,19 @@ public void driveFieldVelocity(ChassisVelocities velocity, double[] forcesX, dou
 
 ## Turn it on
 
-Call this right after building `otf`, before you build any commands.
+Call this once, on `myelin`.
 
 ```java
-otf.withWheelForces(
+myelin.withWheelForces(
     drive.getModuleLocations(),   // each module from the robot's center, x forward and y left, in force order
     (velocity, forcesX, forcesY) -> drive.driveFieldVelocity(velocity, forcesX, forcesY));
 ```
 
-From then on the commands send the velocity and the forces through this method, and the velocity-only output is
-no longer called.
+From then on every path command and the [driver assist](/guides/teleop-limiter/) send the velocity and the
+forces through this method, and the velocity-only output is no longer called.
 
-:::danger[Frame conversion]
-On WPILib 2027 alpha-7 and alpha-8, the forces must be converted like the velocity: negate every force. A force
-that points the wrong way pushes against the velocity it came with. See
+:::note[Corner origin]
+On a robot that sets `myelin.withCornerOrigin(...)`, the library converts the forces with the velocity. See
 [What your drivetrain provides](/start/drivetrain/#the-field-frame).
 :::
 
@@ -65,8 +64,8 @@ voltage gains. Give the robot a switch that turns the forces off, and compare lo
 
 - **Not measured on a real robot.** On the team's simulation bench, sending the forces took a quarter to a third
   off the wheel slip at the same times, and removed the overshoot at the finish.
-- **A hand-built `FollowPathCommand`** takes the same with `.withWheelForces(paths.robot(), modules, drive)`.
-- **The acceleration is the plan's**, not the difference between this loop's command and the last one.
+- **On a path, a rail or the intake assist, the acceleration is the plan's.** In plain teleop it is the
+  limiter's own step.
 - **The share follows the weight.** A robot that is speeding up leans back, so its rear wheels get more of the
   force.
 - **Friction is left out.** That is the job of the drive motors' static gain, kS.
@@ -74,4 +73,4 @@ voltage gains. Give the robot a switch that turns the forces off, and compare lo
 ## More
 
 - [Feed-forward](/concepts/feed-forward/): the calculation.
-- [WheelForceDrive](/reference/wpilib/wheelforcedrive/) and [WheelForces](/reference/follow/wheelforces/): every method.
+- [WheelForceDrive](/reference/myelin/wheelforcedrive/) and [WheelForces](/reference/follow/wheelforces/): every method.

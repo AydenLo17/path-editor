@@ -5,7 +5,7 @@ sidebar:
   order: 2
 ---
 
-`robot.json` describes the robot to the library. It lives in `deploy/paths/`, and `PathLibrary.loadAll()` reads it once at boot.
+`robot.json` describes the robot to the library. It lives in `deploy/paths/`, and `Myelin.load` reads it once at boot.
 
 ## An example
 

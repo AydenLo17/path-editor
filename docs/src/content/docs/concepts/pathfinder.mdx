@@ -14,7 +14,7 @@ robot is to a goal, around the obstacles in `field.json`, in a few milliseconds.
 
 ## What it does
 
-`PathLibrary.loadAll()` runs the first two steps once, in robot init. `Pathfinder.plan` runs the rest, from the
+`Myelin.load` runs the first two steps once, in robot init. `Pathfinder.plan` runs the rest, from the
 robot's pose, its field velocity and the goal pose.
 
 1. **Grow the obstacles.** Each one is grown by the robot's **reach**, the distance from its center to a bumper
@@ -54,7 +54,7 @@ plan is returned anyway, so check `clear()` if you call the pathfinder yourself.
 | One plan, warmed up, 9.2 m route through six obstacles | 1.9 to 2.3 ms median, 4.8 to 8.1 ms at the 95th percentile | measured on a desktop PC |
 | First plan in a fresh JVM | 17 to 35 ms | measured on a desktop PC |
 
-`PathLibrary` makes 40 throwaway plans at boot on each of the two bumper pathfinders, so the slow first plan does
+`Myelin.load` makes 40 throwaway plans at boot on each of the two bumper pathfinders, so the slow first plan does
 not happen in a match.
 
 :::note

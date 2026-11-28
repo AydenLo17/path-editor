@@ -156,10 +156,9 @@ vendordep, and WPILib 2027 alpha-7):
     https://hemlock5712.github.io/path-editor/vendordep/Myelin.json
 
 Version 2027.0.0-alpha-3 is there since 2026-11-28: the smaller API (`frc.team5712.myelin`, lib/MIGRATION.md), which
-code written for alpha-2 does not compile against. alpha-2 (2026-11-28) and alpha-1 (2026-11-27) stay available, served by GitHub
-Pages from this repository's `gh-pages` branch. alpha-2 adds `RailDrive.towardPiece(..., eagerness)`, which
-Precision-Drive's intake assist calls. It has not run on a robot. **The source here is ahead of it:** the
-robot-facing API was rewritten on 2026-11-28 (`lib/MIGRATION.md`) and that has not been published.
+code written for alpha-2 does not compile against. alpha-2 (2026-11-28, which added
+`RailDrive.towardPiece(..., eagerness)`) and alpha-1 (2026-11-27) stay available. They are served by GitHub Pages
+from this repository's `gh-pages` branch. None of them has run on a robot.
 
 **To publish a new version:** build it with a new `-PvendordepVersion`, add the new
 `lib/build/vendordep/maven/frc/team5712/myelin-java/<version>/` folder to the `gh-pages` branch, and replace its

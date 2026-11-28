@@ -47,6 +47,100 @@ Choreo + hold. The rivals' gains are in `matched.py`.
 0.15, 0.25 or 0.30 m, μ 1.2 or 1.0, +20 or +40 ms latency, velocity gain halved or doubled, 68 kg, slow steering
 (10 courses × 6 seeds each). Ours, optimised and as drawn, finished every run on every one, worst end error 0.30 cm.
 
+## After the API rewrite: ours against PathPlanner `new-path` (2026-11-28)
+
+The robot-facing API was rewritten on 2026-11-28 (lib/MIGRATION.md). The bench drives the follower underneath it
+(`PathFollower`, through `BenchServer`), which the rewrite did not touch apart from removing the averaged moving
+goal. This section is the check that nothing moved, and the comparison Joe asked for.
+
+```
+lib/gradlew -p lib jar
+python bench/matched.py run --procs 12 --seeds 10 --poses truth,odom --courses both --methods ours,ours_ff,pp_path2 --out bench/out/rewrite_after.json
+PATHCORE_JAR=<a jar built from 5420364, before the rewrite> python bench/matched.py run --procs 6 --seeds 10 --poses truth,odom --courses both --methods ours,ours_ff --out bench/out/rewrite_before.json
+```
+
+**Before against after.** Ours as drawn and ours with the feed-forward, 12 courses, 10 seeds, both poses: 480
+runs. Every stored number is the same to the last digit (6,960 numbers compared; the two wall-clock timings left
+out). The rewrite changed no result here, and the table at the top of this file reproduces exactly.
+
+**PathPlanner.** The bench's port is of `mjansen4857/pathplanner`, branch `new-path`, commit `af86ef2b`
+(2026-09-09), which was still that branch's head on 2026-11-28 (`git ls-remote`). It is a Python port of the GUI's
+Dart follower (`path2_path_follower.dart`), tuned as described in `matched.py`; that branch has no robot-side
+library to run. Both plan to the same limits (11.84 m/s², 4.5 m/s) on the same simulated robot. Everything below
+is simulation: nothing here has run on a robot.
+
+Ten courses, 10 seeds each, perfect pose:
+
+| | Ours, as drawn | Ours + feed-forward | PathPlanner path2 |
+|---|---|---|---|
+| Finished (of 100) | 100 | 100 | 99 |
+| Total time to settle, s | 24.68 | 24.56 | 27.39 |
+| Total time to within 5 cm, s | 21.60 | 22.21 | 25.44 |
+| End error, cm: mean (worst run) | 0.07 (0.23) | 0.10 (0.19) | 1.29 (2.41) |
+| Off its own path, cm RMS (worst run's peak) | 1.48 (6.6) | 1.53 (6.5) | 1.19 (8.1) |
+| Overshoot past the end, cm | 2.79 | 0.00 | 0.15 |
+| Wheel slip, wheel-s | 34.9 | 35.2 | 28.9 |
+
+Settle time by course, s (lower is better; the faster of the two in bold):
+
+| Course | Ours, as drawn | path2 |
+|---|---|---|
+| Straight 3 m | 1.27 | **1.21** |
+| S-curve | **1.86** | 2.38 |
+| Hairpin | 2.44 | **2.33** |
+| Slalom | **2.41** | 3.36 |
+| Long auto | **3.53** | 4.79 |
+| Figure eight | **3.62** | 3.69 |
+| Wall hug | 2.64 | **2.52** (9 of 10 finished) |
+| Spin while driving | 2.62 | **2.39** |
+| Fast long | 2.40 | **2.35** |
+| Heavy robot | **1.89** | 2.37 |
+
+The S-curve with the robot disturbed:
+
+| | Ours, as drawn | path2 |
+|---|---|---|
+| Shoved halfway: settle, s (end error, cm) | 2.90 (0.13) | **2.47** (1.51) |
+| Shoved: furthest off its path, cm | 59.7 | **29.4** |
+| Slippery floor (μ 0.91): settle, s (end error, cm) | 2.89 (0.17) | **2.30** (0.42) |
+| Slippery floor: overshoot past the end, cm | 53.7 | **0.07** |
+
+Wheel odometry in place of a perfect pose (the true end error is then mostly odometry drift, the same for
+both): end error 6.0 cm ours, 5.6 cm with the feed-forward, 5.8 cm path2; off its own path 3.7 cm RMS ours,
+2.5 cm path2. Shoved, with odometry, neither finishes: a shove moves the robot without turning its wheels, and
+ours ends 74 cm from the goal, path2 33 cm.
+
+Where each wins:
+
+- **Ours is more accurate at the end**: 0.07 cm against 1.29 cm, and it finished every run. path2's end error
+  is close to its 2 cm finish tolerance on most courses.
+- **Ours is faster overall** (24.68 s against 27.39 s), by a lot on the S-curve, slalom, long auto and the heavy
+  robot. path2 is faster on five courses, by 2 to 9 %: the straight, the hairpin, the wall hug, the spin and the
+  fast long course.
+- **path2 holds its path a little more tightly** (1.19 against 1.48 cm RMS) and **slips the wheels less** (28.9
+  against 34.9 wheel-s).
+- **path2 recovers better when disturbed.** Shoved, it is back sooner and strays half as far. On the slippery
+  floor ours runs 54 cm past the end before coming back; path2 does not overshoot. Ours brakes as hard as its
+  plan, which the floor cannot give.
+- **Ours overshoots a stopping end by about 3 cm** without the feed-forward; with it, none.
+- With wheel odometry the two are level on end error.
+
+**Time against the plan.** Ours plans 22.20 s over the ten courses (the figure above, 2026-10-23; the planner is
+unchanged and its fixtures still match bit for bit). The robot is within 5 cm of the end at 21.60 s and settled
+at 24.68 s: about a quarter of a second of settling per course. path2 has no time plan to compare against (it
+has no trajectory).
+
+**Compute time.** Ours, measured by the library's own tests on this PC (JDK 25, other work running): one
+follower step 3.0 µs warm (worst 308 µs in 6,980 steps), `start()` 7 µs, a path build 0.24 ms warm, an
+on-the-fly plan 1.2 ms median (1.7 ms at the 95th percentile). **PathPlanner's was not measured.** The bench's
+port is Python, so timing it says nothing about PathPlanner; `gen_ms` and `max_step_ms` in the result files are
+wall time through Python and a pipe for both. Timing it for real needs its Java: the branches in Joe's fork that
+carry path2 into PathPlannerLib (`new-path-2027`, `new-path-2027-commands-v3`, `path2-2027-1`, all later than
+`new-path`), built, with a harness that steps `FollowDynamicPath`'s controller. Not done.
+
+Not rerun: ours optimised, Choreo and BLine (unchanged code, and Choreo needs its CLI), and the on-the-fly
+head to head (`bench/h2h.py`), whose PathPlanner side is the 2027 branch's AD*, not `new-path`.
+
 ## Loop rate and acceleration feed-forward (2026-11-25)
 
 Ours as drawn on the 12 courses above (the ten plus shoved and slippery), 6 seeds, the follower otherwise at its

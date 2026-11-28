@@ -2,6 +2,8 @@ package frc.team5712.path.e2e;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import frc.team5712.myelin.Myelin;
+import frc.team5712.myelin.PathCommand;
 import frc.team5712.path.core.FieldFrame;
 import frc.team5712.path.core.FieldSpeeds;
 import frc.team5712.path.core.PathFile;
@@ -12,10 +14,7 @@ import frc.team5712.path.core.Waypoint;
 import frc.team5712.path.follow.FollowerConfig;
 import frc.team5712.path.plan.OnTheFly;
 import frc.team5712.path.plan.Pathfinder;
-import frc.team5712.path.wpilib.Conversions;
-import frc.team5712.path.wpilib.PathLibrary;
-import frc.team5712.path.wpilib.PathfindCommand;
-import frc.team5712.path.wpilib.Pathfinding;
+import frc.team5712.path.plan.PlannerConfig;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -40,7 +39,7 @@ import org.wpilib.math.geometry.Rotation2d;
  *
  * <ul>
  *   <li>A deploy folder like a robot's: field.json (fixtures/plan/field_2026.json), a named point in
- *       .pathproject.json and one path, loaded by {@link PathLibrary#loadAll}, which builds the graph.
+ *       .pathproject.json and one path, loaded by {@link Myelin#load}, which builds the graph.
  *   <li>50 seeded random start and goal poses across the field, each through Commands v3, on blue and
  *       on red (the start and goal half-turned; the goal handed in as a blue-frame pose).
  *   <li>Every run: no bumper contact against the TRUE pose (checked every 5 ms against field.json's obstacles
@@ -61,8 +60,21 @@ class PathfindEndToEndTest {
   private static final int SHOVES = 10;
   private static final double LOOP = Tolerances.LOOP_SECONDS;
 
-  private static PathLibrary library;
+  private static Myelin myelin;
   private static Pathfinder planner;
+  /** The same field with the wider berth on-the-fly commands try first. */
+  private static Pathfinder widePlanner;
+  private static double loadMillis;
+  /** One scheduler and one drivetrain mechanism for the suite; each run has its own SimDrive behind them. */
+  private static final Scheduler V3 = Scheduler.createIndependentScheduler();
+  private static final Mechanism MECHANISM = new Mechanism() {
+    @Override
+    public Scheduler getRegisteredScheduler() {
+      return V3;
+    }
+  };
+  private static final double[] CLOCK = {0.0};
+  private static FieldFrame currentFrame = FieldFrame.BLUE;
   private static final List<Result> results = new ArrayList<>();
 
   record Result(String kind, FieldFrame frame, int pair, boolean arrived, double endError,
@@ -76,8 +88,8 @@ class PathfindEndToEndTest {
   @BeforeAll
   static void load() throws IOException {
     Path dir = Files.createTempDirectory("otf-deploy");
-    Files.copy(FIELD, dir.resolve(PathLibrary.FIELD_FILE));
-    Files.writeString(dir.resolve(PathLibrary.PROJECT_FILE),
+    Files.copy(FIELD, dir.resolve("field.json"));
+    Files.writeString(dir.resolve(".pathproject.json"),
         "{\"schema\": 2, \"paths\": [], \"namedPoints\": [{\"id\": \"p1\", \"name\": \"Depot\", \"x\": 7.3, \"y\": -2.2}],"
             + " \"settings\": {}, \"view\": {}}", StandardCharsets.UTF_8);
     // a sweep through the neutral zone that starts moving: the on-the-fly path hands over at 1.5 m/s
@@ -86,13 +98,21 @@ class PathfindEndToEndTest {
         .withRotationTargets(List.of(RotationTarget.atWaypoint(0, -Math.PI / 2), RotationTarget.atWaypoint(2, -Math.PI / 2)))
         .withLimits(4.0, 6.0)
         .withEndSpeeds(1.5, 0.0);
-    Files.writeString(dir.resolve("Sweep" + PathLibrary.SUFFIX), PathFile.write(sweep), StandardCharsets.UTF_8);
-    library = PathLibrary.loadAll(dir.toFile());
-    planner = library.pathfinder();
+    Files.writeString(dir.resolve("Sweep.path.json"), PathFile.write(sweep), StandardCharsets.UTF_8);
+    long t0 = System.nanoTime();
+    myelin = Myelin.load(dir.toFile(), MECHANISM, () -> currentDrive.measuredPose(),
+            () -> currentDrive.measuredVelocity(), v -> currentDrive.command(v))
+        .withClock(() -> CLOCK[0])
+        .withAlliance(() -> currentFrame != FieldFrame.BLUE)
+        .withSettings(s -> s.latencySeconds(SimDrive.RESPONSE_DELAY_SECONDS));
+    loadMillis = (System.nanoTime() - t0) / 1e6;
+    planner = myelin.pathfinder();
+    widePlanner = new Pathfinder(planner.field(), myelin.robot(),
+        planner.config().withMargin(PlannerConfig.WIDE_MARGIN_METERS));
   }
 
   static FollowerConfig config() {
-    return FollowerConfig.defaults(library.robot()).toBuilder().latencySeconds(SimDrive.RESPONSE_DELAY_SECONDS).build();
+    return myelin.settings();
   }
 
   /** Seeded random blue-frame poses, free with 15 cm to spare, start and goal at least 1 m apart. */
@@ -120,6 +140,10 @@ class PathfindEndToEndTest {
     }
   }
 
+  private static Pose2d pose2d(Pose p) {
+    return new Pose2d(p.xMeters(), p.yMeters(), new Rotation2d(p.headingRadians()));
+  }
+
   /** The run in progress's drivetrain (for goals that depend on where the robot is). */
   private static SimDrive currentDrive;
 
@@ -128,7 +152,7 @@ class PathfindEndToEndTest {
 
   interface Maker {
     /** The command for this run. */
-    Command make(Pathfinding pf, Mechanism mechanism);
+    Command make(Myelin myelin);
   }
 
   /** One run from {@code start} (real frame, at rest); the robot must end at {@code end} (real frame). */
@@ -136,20 +160,13 @@ class PathfindEndToEndTest {
       Supplier<Push> push, long seed) {
     SimDrive drive = new SimDrive(start, new FieldSpeeds(0, 0, 0), seed);
     currentDrive = drive;
-    double[] clock = {0.0};
-    Pathfinding pf = new Pathfinding(library, config(), drive::measuredPose, drive::measuredVelocity, drive::command,
-        FieldFrame.RED_HALF_TURN).withClock(() -> clock[0]).withFrame(() -> frame);
-    Scheduler v3 = Scheduler.createIndependentScheduler();
-    Mechanism mechanism = new Mechanism() {
-      @Override
-      public Scheduler getRegisteredScheduler() {
-        return v3;
-      }
-    };
-    Command c3 = maker.make(pf, mechanism);
+    currentFrame = frame;
+    CLOCK[0] = 0.0;
+    Scheduler v3 = V3;
+    Command c3 = maker.make(myelin);
     List<String> failures = new ArrayList<>();
     // a library path alone plans nothing
-    Supplier<OnTheFly> otf = c3 instanceof PathfindCommand pc ? pc::onTheFly : () -> null;
+    Supplier<OnTheFly> otf = c3 instanceof PathCommand pc ? pc::onTheFly : () -> null;
     v3.schedule(c3);
     double minClear = Double.POSITIVE_INFINITY;
     String worstAt = "";
@@ -175,7 +192,7 @@ class PathfindEndToEndTest {
       if (p != null && t >= p.at && t < p.at + p.seconds) {
         drive.push(p.dvx, p.dvy);
       }
-      clock[0] = t;
+      CLOCK[0] = t;
       v3.run();
       if (Double.isNaN(firstPlan) && otf.get() != null && otf.get().lastPlan() != null) {
         firstPlan = otf.get().lastPlan().totalMicros();
@@ -223,9 +240,9 @@ class PathfindEndToEndTest {
       for (int i = 0; i < pairs.size(); i++) {
         Pose s = pairs.get(i)[0];
         Pose g = pairs.get(i)[1];
-        Pose2d blueGoal = Conversions.toPose2d(g);
+        Pose2d blueGoal = pose2d(g);
         Result r = check(run("route", i, frame, frame.fromBlue(s), frame.fromBlue(g),
-            (pf, m) -> pf.to(m, blueGoal), null, 1000L * i + 7));
+            m -> m.driveTo(blueGoal), null, 1000L * i + 7));
         if (!r.pass()) {
           failed.add(r.kind() + " " + i + " " + frame + ": " + r.failures());
         }
@@ -247,10 +264,10 @@ class PathfindEndToEndTest {
         continue; // long enough to shove partway, with room to be shoved
       }
       done++;
-      Pose2d blueGoal = Conversions.toPose2d(g);
+      Pose2d blueGoal = pose2d(g);
       // push across the path, towards the side with more room, for 0.3 s
       Result r = check(run("shove", i, FieldFrame.BLUE, s, g,
-          (pf, m) -> pf.to(m, blueGoal), () -> shove, 77L * i));
+          m -> m.driveTo(blueGoal), () -> shove, 77L * i));
       List<String> f = new ArrayList<>(r.failures());
       if (r.replans() < 1) {
         f.add("the shove didn't make it plan again");
@@ -271,7 +288,7 @@ class PathfindEndToEndTest {
    */
   static Push placeShove(Pose s, Pose g) {
     // the plan the command will drive: the wide berth where it fits, as the commands choose it
-    OnTheFly otf = new OnTheFly(planner, config(), () -> g).preferring(library.widePathfinder());
+    OnTheFly otf = new OnTheFly(planner, config(), () -> g).preferring(widePlanner);
     otf.start(0.0, s, new FieldSpeeds(0, 0, 0));
     var path = otf.lastPlan().path();
     for (double d = 0.25 * path.lengthMeters(); d < 0.6 * path.lengthMeters(); d += 0.05) {
@@ -292,14 +309,14 @@ class PathfindEndToEndTest {
   @Test
   void toALibraryPathsStartThenThePath() {
     List<String> failed = new ArrayList<>();
-    var sweep = library.get("Sweep");
+    var sweep = myelin.path("Sweep");
     var end = sweep.sample(sweep.lengthMeters());
     Pose endBlue = new Pose(end.xMeters(), end.yMeters(), end.headingRadians());
     Pose[] starts = {new Pose(6.0, -2.5, Math.PI), new Pose(6.5, 2.8, -Math.PI / 2), new Pose(-1.5, 3.0, 0.0)};
     for (FieldFrame frame : new FieldFrame[] {FieldFrame.BLUE, FieldFrame.RED_HALF_TURN}) {
       for (int i = 0; i < starts.length; i++) {
         Result r = check(run("thenFollow", i, frame, frame.fromBlue(starts[i]), frame.fromBlue(endBlue),
-            (pf, m) -> pf.thenFollow(m, "Sweep"), null,
+            m -> m.driveToThenFollow("Sweep"), null,
             31L * i));
         if (!r.pass()) {
           failed.add("thenFollow " + i + " " + frame + ": " + r.failures());
@@ -316,7 +333,7 @@ class PathfindEndToEndTest {
   @Test
   void aLibraryPathWhoseEndMoves() {
     List<String> failed = new ArrayList<>();
-    var sweep = library.get("Sweep");
+    var sweep = myelin.path("Sweep");
     var end = sweep.sample(sweep.lengthMeters());
     var start = sweep.sample(0.0);
     Pose startBlue = new Pose(start.xMeters(), start.yMeters(), start.headingRadians());
@@ -327,10 +344,10 @@ class PathfindEndToEndTest {
       Supplier<Optional<Pose2d>> seen = () -> {
         Pose q = currentDrive.truePose();
         return Math.hypot(q.xMeters() - endReal.xMeters(), q.yMeters() - endReal.yMeters()) < 1.5
-            ? Optional.of(Conversions.toPose2d(movedReal)) : Optional.empty();
+            ? Optional.of(pose2d(movedReal)) : Optional.empty();
       };
       Result r = check(run("followMovingGoal", 0, frame, frame.fromBlue(startBlue), movedReal,
-          (pf, m) -> pf.follow(m, "Sweep").withMovingGoal(seen), null, 41L));
+          m -> m.follow("Sweep").withMovingGoal(seen), null, 41L));
       if (!r.pass()) {
         failed.add("followMovingGoal " + frame + ": " + r.failures());
       }
@@ -341,12 +358,12 @@ class PathfindEndToEndTest {
   @Test
   void toANamedPointThatMoves() {
     List<String> failed = new ArrayList<>();
-    double[] depot = library.namedPoint("Depot");
+    var depot = myelin.point("Depot");
     // the goal is seen 25 cm further along the wall after a second (a moving game piece, in the real frame)
-    Pose moved = new Pose(depot[0], depot[1] + 0.25, 0.0);
-    Supplier<Optional<Pose2d>> seen = () -> Optional.of(Conversions.toPose2d(moved));
+    Pose moved = new Pose(depot.getX(), depot.getY() + 0.25, 0.0);
+    Supplier<Optional<Pose2d>> seen = () -> Optional.of(pose2d(moved));
     Result r = check(run("movingGoal", 0, FieldFrame.BLUE, new Pose(2.0, -3.2, Math.PI), moved,
-        (pf, m) -> pf.toPoint(m, "Depot", Rotation2d.ZERO).withMovingGoal(seen), null, 99));
+        m -> m.driveTo("Depot", Rotation2d.ZERO).withMovingGoal(seen), null, 99));
     if (!r.pass()) {
       failed.add("movingGoal: " + r.failures());
     }
@@ -366,9 +383,8 @@ class PathfindEndToEndTest {
         + "field.json's obstacles and the walls. Arrival: within 3 cm and 1.5° of the goal. The followMovingGoal rows "
         + "follow a library path on its own (no planning) whose end is seen 8 cm and 3° away when the robot is 1.5 m "
         + "out; they must arrive on the moved goal.\n\n");
-    md.append(String.format(Locale.ROOT, "Boot: field.json read and visibility graph built in %.1f ms, of which %.1f ms "
-        + "warming the planner up (%d plans), %d graph nodes.%n%n", library.fieldMillis(), library.warmUpMillis(),
-        40, planner.nodeCount()));
+    md.append(String.format(Locale.ROOT, "Boot: `Myelin.load` (the path, field.json, the visibility graph and the "
+        + "planner's warm-up) took %.1f ms; %d graph nodes.%n%n", loadMillis, planner.nodeCount()));
     md.append("| runs | pass | worst clearance cm | first plan ms median / p95 / max | re-plans | slowest plan in a run ms |\n");
     md.append("|---|---|---|---|---|---|\n");
     for (String kind : List.of("route", "shove", "thenFollow", "movingGoal", "followMovingGoal")) {

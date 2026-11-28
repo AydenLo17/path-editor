@@ -1,10 +1,10 @@
-package frc.team5712.path.wpilib;
+package frc.team5712.myelin;
 
 import org.wpilib.math.kinematics.ChassisVelocities;
 
 /**
  * A drivetrain that takes wheel forces next to the velocity: the feed-forward (see {@link
- * FollowPathCommand#withWheelForces}). With CTRE's swerve it is one method on the drivetrain:
+ * Myelin#withWheelForces}). With CTRE's swerve it is one method on the drivetrain:
  *
  * <pre>
  * private final SwerveRequest.ApplyFieldVelocity follow =

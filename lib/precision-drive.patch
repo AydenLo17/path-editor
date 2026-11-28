@@ -1,0 +1,1187 @@
+diff --git a/src/main/java/frc/robot/commands/DriveOnRail.java b/src/main/java/frc/robot/commands/DriveOnRail.java
+index fc0eb8b..876cd01 100644
+--- a/src/main/java/frc/robot/commands/DriveOnRail.java
++++ b/src/main/java/frc/robot/commands/DriveOnRail.java
+@@ -4,17 +4,14 @@
+ 
+ package frc.robot.commands;
+ 
+-import com.ctre.phoenix6.Utils;
+ import frc.robot.subsystems.DriveMechanism;
+-import frc.robot.utils.DriveTuning;
+-import frc.robot.utils.Rail;
+-import frc.team5712.path.wpilib.RailDrive;
++import frc.team5712.myelin.DriverAssist;
++import frc.team5712.myelin.Rail;
+ import java.util.Set;
+ import java.util.function.DoubleSupplier;
+ import org.wpilib.command3.Command;
+ import org.wpilib.command3.Coroutine;
+ import org.wpilib.command3.Mechanism;
+-import org.wpilib.math.geometry.Pose2d;
+ import org.wpilib.math.geometry.Rotation2d;
+ import org.wpilib.math.kinematics.ChassisVelocities;
+ import org.wpilib.math.util.MathUtil;
+@@ -28,9 +25,9 @@ import org.wpilib.telemetry.TelemetryTable;
+  * <ol>
+  *   <li>Read the sticks, the same way {@link TeleopDrive} does, and turn them into field
+  *       directions.
+- *   <li>Hand them to the path library's {@link RailDrive}: back onto the line across it, the
+- *       driver's speed along it, limited like teleop.
+- *   <li>Send it, with each wheel's push (the feed-forward).
++ *   <li>Hand them to the path library's {@link DriverAssist}: back onto the line across it, the
++ *       driver's speed along it, limited like teleop, and sent with each wheel's push (the
++ *       feed-forward).
+  * </ol>
+  *
+  * <p>Like TeleopDrive it never finishes. Bind it with {@code whileTrue}: let go, and the sticks
+@@ -42,36 +39,34 @@ public class DriveOnRail implements Command {
+   private static final double STICK_EXPONENT = 2.0;
+ 
+   private final DriveMechanism drivetrain;
+-  private final Rail blueRail;
++  private final Rail rail; // written for blue; the library turns it for red
+   private final DoubleSupplier forward; // -1..1, + = away from the driver
+   private final DoubleSupplier left; // -1..1, + = to the driver's left
+   private final DoubleSupplier turnLeft; // -1..1, + = counterclockwise (used if heading is free)
+   private final double maxSpeed; // m/s at full stick
+   private final double maxAngularRate; // rad/s at full stick
+ 
+-  private Rail rail; // blueRail, flipped for our alliance
+-  private final RailDrive assist; // the path library's rail driving
+-  private double lastTime;
++  private final DriverAssist assist; // the path library's rail driving
+ 
+   /**
+-   * @param blueRail the rail, <b>written for the blue alliance</b>; it is flipped for you on red
++   * @param rail the rail, <b>written for the blue alliance</b>; it is flipped for you on red
+    */
+   public DriveOnRail(
+       DriveMechanism drivetrain,
+-      Rail blueRail,
++      Rail rail,
+       DoubleSupplier forward,
+       DoubleSupplier left,
+       DoubleSupplier turnLeft,
+       double maxSpeed,
+       double maxAngularRate) {
+     this.drivetrain = drivetrain;
+-    this.blueRail = blueRail;
++    this.rail = rail;
+     this.forward = forward;
+     this.left = left;
+     this.turnLeft = turnLeft;
+     this.maxSpeed = maxSpeed;
+     this.maxAngularRate = maxAngularRate;
+-    this.assist = new RailDrive(DriveTuning.follower(drivetrain.paths.robot()));
++    this.assist = drivetrain.myelin.driverAssist();
+   }
+ 
+   @Override
+@@ -93,19 +88,13 @@ public class DriveOnRail implements Command {
+     }
+   }
+ 
+-  /** Pick the rail for our alliance, and start from the robot's measured velocity. */
++  /** Start from the robot's measured velocity. The library reads the alliance here too. */
+   private void initialize() {
+-    rail = blueRail.forAlliance(); // here, not the constructor: the alliance isn't known then
+-    assist.reset(drivetrain.getFieldVelocity());
+-    lastTime = Utils.getCurrentTimeSeconds();
++    assist.reset();
+   }
+ 
+-  /** One loop: sticks, rail, limit, send. */
++  /** One loop: sticks, then the rail, the limiter and the send. */
+   private void execute() {
+-    double now = Utils.getCurrentTimeSeconds();
+-    double dt = Math.clamp(now - lastTime, 0.001, 0.1); // guards a skipped loop
+-    lastTime = now;
+-
+     // The sticks, exactly as TeleopDrive reads them: in the driver's directions.
+     double x = forward.getAsDouble();
+     double y = left.getAsDouble();
+@@ -123,11 +112,9 @@ public class DriveOnRail implements Command {
+         new ChassisVelocities(
+             speed * direction.getCos(), speed * direction.getSin(), turn * maxAngularRate);
+ 
+-    // The library holds the robot to the rail, limits the change, and works out each wheel's push.
+-    Pose2d pose = drivetrain.getPose();
+-    ChassisVelocities commanded = assist.onRail(rail.line(), pose, driver, maxSpeed, dt);
+-    double[][] forces = assist.wheelForces(drivetrain.getModuleLocations(), pose.getRotation());
+-    drivetrain.driveFieldVelocity(commanded, forces[0], forces[1]);
++    // The library holds the robot to the rail, limits the change, works out each wheel's push and
++    // sends it.
++    ChassisVelocities commanded = assist.driveOnRail(rail, driver, maxSpeed);
+ 
+     TelemetryTable table = Telemetry.getTable(name());
+     table.log("Driver", driver);
+diff --git a/src/main/java/frc/robot/commands/DriveToPose.java b/src/main/java/frc/robot/commands/DriveToPose.java
+index 992569c..9f2282d 100644
+--- a/src/main/java/frc/robot/commands/DriveToPose.java
++++ b/src/main/java/frc/robot/commands/DriveToPose.java
+@@ -5,8 +5,7 @@
+ package frc.robot.commands;
+ 
+ import frc.robot.subsystems.DriveMechanism;
+-import frc.robot.utils.CenterFrame;
+-import frc.team5712.path.wpilib.PathfindCommand;
++import frc.team5712.myelin.PathCommand;
+ import java.util.Optional;
+ import java.util.Set;
+ import java.util.function.Supplier;
+@@ -32,7 +31,7 @@ import org.wpilib.math.geometry.Rotation2d;
+  */
+ public class DriveToPose implements Command {
+   private final DriveMechanism drivetrain;
+-  private final PathfindCommand drive;
++  private PathCommand drive;
+ 
+   /**
+    * @param blueGoal the field pose to drive to, including heading. <b>Write it for the blue
+@@ -40,8 +39,8 @@ public class DriveToPose implements Command {
+    */
+   public DriveToPose(DriveMechanism drivetrain, Pose2d blueGoal) {
+     this.drivetrain = drivetrain;
+-    this.drive = drivetrain.pathfinding().to(drivetrain, CenterFrame.convert(blueGoal));
+-    drive.setTolerance(0.02, Rotation2d.fromDegrees(2.0));
++    this.drive =
++        drivetrain.myelin.driveTo(blueGoal).withTolerance(0.02, Rotation2d.fromDegrees(2.0));
+   }
+ 
+   /**
+@@ -52,15 +51,15 @@ public class DriveToPose implements Command {
+     this.drivetrain = drivetrain;
+     this.drive =
+         drivetrain
+-            .pathfinding()
+-            .toTarget(drivetrain, () -> CenterFrame.convert(goalSupplier.get()))
+-            .withMovingGoal(() -> Optional.of(CenterFrame.convert(goalSupplier.get())));
+-    drive.setTolerance(0.02, Rotation2d.fromDegrees(2.0));
++            .myelin
++            .driveToMeasured(goalSupplier)
++            .withMovingGoal(() -> Optional.of(goalSupplier.get()))
++            .withTolerance(0.02, Rotation2d.fromDegrees(2.0));
+   }
+ 
+   /** Finish tolerances (defaults: 2 cm, 2 degrees). The robot must also have stopped. */
+   public DriveToPose withTolerance(double meters, double degrees) {
+-    drive.setTolerance(meters, Rotation2d.fromDegrees(degrees));
++    drive = drive.withTolerance(meters, Rotation2d.fromDegrees(degrees));
+     return this;
+   }
+ 
+diff --git a/src/main/java/frc/robot/commands/DriveToTag.java b/src/main/java/frc/robot/commands/DriveToTag.java
+index eb4144c..08d628a 100644
+--- a/src/main/java/frc/robot/commands/DriveToTag.java
++++ b/src/main/java/frc/robot/commands/DriveToTag.java
+@@ -8,8 +8,7 @@ import frc.robot.subsystems.DriveMechanism;
+ import frc.robot.subsystems.vision.TagTracker;
+ import frc.robot.subsystems.vision.Vision;
+ import frc.robot.utils.AllianceFlip;
+-import frc.robot.utils.CenterFrame;
+-import frc.team5712.path.wpilib.PathfindCommand;
++import frc.team5712.myelin.PathCommand;
+ import java.util.Set;
+ import org.wpilib.command3.Command;
+ import org.wpilib.command3.Coroutine;
+@@ -35,7 +34,7 @@ public class DriveToTag implements Command {
+   private final int tagId;
+   private final Transform2d tagToGoal;
+   private final TagTracker tracker;
+-  private final PathfindCommand drive;
++  private PathCommand drive;
+   private Pose2d mapGoal;
+ 
+   /**
+@@ -51,25 +50,25 @@ public class DriveToTag implements Command {
+     this.tracker = new TagTracker(drivetrain, vision, tagId, tagToGoal);
+     this.drive =
+         drivetrain
+-            .pathfinding()
++            .myelin
+             // 1. Global: set off for the field map's spot (picked when the command starts).
+-            .toTarget(drivetrain, () -> CenterFrame.convert(mapGoal))
++            .driveToMeasured(() -> mapGoal)
+             // 2. Local: once locked, the end of the drive follows the spot measured from the tag.
+             //    The library asks for it every loop, so this is where the tracker reads the
+             //    cameras.
+             .withMovingGoal(
+                 () -> {
+                   tracker.update();
+-                  return tracker.getFieldGoal().map(CenterFrame::convert);
++                  return tracker.getFieldGoal();
+                 })
+             // Don't finish on the map's guess: wait for the tag itself.
+-            .finishWhen(tracker::hasLock);
+-    drive.setTolerance(0.02, Rotation2d.fromDegrees(2.0));
++            .finishWhen(tracker::hasLock)
++            .withTolerance(0.02, Rotation2d.fromDegrees(2.0));
+   }
+ 
+   /** Finish tolerances (defaults: 2 cm, 2 degrees). The robot must also have stopped. */
+   public DriveToTag withTolerance(double meters, double degrees) {
+-    drive.setTolerance(meters, Rotation2d.fromDegrees(degrees));
++    drive = drive.withTolerance(meters, Rotation2d.fromDegrees(degrees));
+     return this;
+   }
+ 
+diff --git a/src/main/java/frc/robot/commands/IntakeAssist.java b/src/main/java/frc/robot/commands/IntakeAssist.java
+index 968336e..e99dcad 100644
+--- a/src/main/java/frc/robot/commands/IntakeAssist.java
++++ b/src/main/java/frc/robot/commands/IntakeAssist.java
+@@ -4,18 +4,16 @@
+ 
+ package frc.robot.commands;
+ 
+-import com.ctre.phoenix6.Utils;
+ import frc.robot.subsystems.DriveMechanism;
+ import frc.robot.subsystems.vision.PieceTracker;
+ import frc.robot.utils.DriveTuning;
+-import frc.team5712.path.wpilib.RailDrive;
++import frc.team5712.myelin.DriverAssist;
+ import java.util.Optional;
+ import java.util.Set;
+ import java.util.function.DoubleSupplier;
+ import org.wpilib.command3.Command;
+ import org.wpilib.command3.Coroutine;
+ import org.wpilib.command3.Mechanism;
+-import org.wpilib.math.geometry.Pose2d;
+ import org.wpilib.math.geometry.Rotation2d;
+ import org.wpilib.math.geometry.Transform2d;
+ import org.wpilib.math.geometry.Translation2d;
+@@ -31,9 +29,9 @@ import org.wpilib.telemetry.TelemetryTable;
+  *
+  * <ol>
+  *   <li>Read the sticks, the same way TeleopDrive does, in field directions.
+- *   <li>Hand them to the path library's {@link RailDrive}: it picks the piece the driver is heading
+- *       for, if any, adds the nudge, and limits it like teleop.
+- *   <li>Send it, with each wheel's push (the feed-forward).
++ *   <li>Hand them to the path library's {@link DriverAssist}: it picks the piece the driver is
++ *       heading for, if any, adds the nudge, limits it like teleop, and sends it with each wheel's
++ *       push (the feed-forward).
+  * </ol>
+  *
+  * <p>Bind it with {@code whileTrue} on the intake button.
+@@ -53,8 +51,7 @@ public class IntakeAssist implements Command {
+   private final double maxSpeed; // m/s at full stick
+   private final double maxAngularRate; // rad/s at full stick
+ 
+-  private final RailDrive assist; // the path library's piece assist
+-  private double lastTime;
++  private final DriverAssist assist; // the path library's piece assist
+ 
+   public IntakeAssist(
+       DriveMechanism drivetrain,
+@@ -71,7 +68,7 @@ public class IntakeAssist implements Command {
+     this.turnLeft = turnLeft;
+     this.maxSpeed = maxSpeed;
+     this.maxAngularRate = maxAngularRate;
+-    this.assist = new RailDrive(DriveTuning.follower(drivetrain.paths.robot()));
++    this.assist = drivetrain.myelin.driverAssist();
+   }
+ 
+   @Override
+@@ -86,20 +83,15 @@ public class IntakeAssist implements Command {
+ 
+   @Override
+   public void run(Coroutine coroutine) {
+-    assist.reset(drivetrain.getFieldVelocity()); // start from how we're moving now
+-    lastTime = Utils.getCurrentTimeSeconds();
++    assist.reset(); // start from how we're moving now
+     while (true) {
+       execute();
+       coroutine.yield();
+     }
+   }
+ 
+-  /** One loop: sticks, nudge, limit, send. */
++  /** One loop: sticks, then the nudge, the limiter and the send. */
+   private void execute() {
+-    double now = Utils.getCurrentTimeSeconds();
+-    double dt = Math.clamp(now - lastTime, 0.001, 0.1); // guards a skipped loop
+-    lastTime = now;
+-
+     // The sticks, exactly as TeleopDrive reads them, turned into field directions.
+     double x = forward.getAsDouble();
+     double y = left.getAsDouble();
+@@ -116,20 +108,11 @@ public class IntakeAssist implements Command {
+             speed * direction.getCos(), speed * direction.getSin(), turn * maxAngularRate);
+ 
+     // The library picks the piece the driver is heading for (measured from the intake, not the
+-    // robot's center), adds the nudge, limits the change, and works out each wheel's push.
+-    Pose2d robot = drivetrain.getPose();
++    // robot's center), adds the nudge, limits the change, works out each wheel's push and sends it.
+     ChassisVelocities commanded =
+-        assist.towardPiece(
+-            pieces.getFieldPieces(),
+-            robot,
+-            ROBOT_TO_INTAKE,
+-            driver,
+-            maxSpeed,
+-            dt,
+-            DriveTuning.PIECE_EAGERNESS);
++        assist.driveTowardPiece(
++            pieces.getFieldPieces(), ROBOT_TO_INTAKE, driver, DriveTuning.PIECE_EAGERNESS);
+     Optional<Translation2d> piece = assist.chosenPiece();
+-    double[][] forces = assist.wheelForces(drivetrain.getModuleLocations(), robot.getRotation());
+-    drivetrain.driveFieldVelocity(commanded, forces[0], forces[1]);
+ 
+     TelemetryTable table = Telemetry.getTable(name());
+     table.log("HasPiece", piece.isPresent());
+diff --git a/src/main/java/frc/robot/commands/TeleopDrive.java b/src/main/java/frc/robot/commands/TeleopDrive.java
+index 6affc64..66c681b 100644
+--- a/src/main/java/frc/robot/commands/TeleopDrive.java
++++ b/src/main/java/frc/robot/commands/TeleopDrive.java
+@@ -4,9 +4,8 @@
+ 
+ package frc.robot.commands;
+ 
+-import com.ctre.phoenix6.Utils;
+ import frc.robot.subsystems.DriveMechanism;
+-import frc.team5712.path.wpilib.DriveLimiter;
++import frc.team5712.myelin.DriverAssist;
+ import java.util.Set;
+ import java.util.function.DoubleSupplier;
+ import org.wpilib.command3.Command;
+@@ -19,14 +18,14 @@ import org.wpilib.telemetry.Telemetry;
+ 
+ /**
+  * Drive with the sticks. The sticks say which velocity the driver wants; the path library's {@link
+- * DriveLimiter} decides how fast the robot may get there, so a full-stick slam doesn't spin the
++ * DriverAssist} decides how fast the robot may get there, so a full-stick slam doesn't spin the
+  * wheels (and spoil odometry). It is the limiter the paths and DriveToPose go through, reading the
+  * same {@code deploy/paths/robot.json}. Every loop:
+  *
+  * <ol>
+  *   <li>Read the sticks: the velocity the driver wants.
+- *   <li>Limit it, starting from last loop's command.
+- *   <li>Send it, with each wheel's push for the change (the feed-forward).
++ *   <li>Hand it to the library, which limits it, starting from last loop's command, and sends it
++ *       with each wheel's push for the change (the feed-forward).
+  * </ol>
+  *
+  * <p>It never finishes; it runs until another command needs the drivetrain.
+@@ -46,8 +45,7 @@ public class TeleopDrive implements Command {
+   private final double maxSpeed; // m/s at full stick
+   private final double maxAngularRate; // rad/s at full stick
+ 
+-  private final DriveLimiter limiter; // remembers last loop's command
+-  private double lastTime;
++  private final DriverAssist assist; // the library's limiter: remembers last loop's command
+ 
+   public TeleopDrive(
+       DriveMechanism drivetrain,
+@@ -62,7 +60,7 @@ public class TeleopDrive implements Command {
+     this.turnLeft = turnLeft;
+     this.maxSpeed = maxSpeed;
+     this.maxAngularRate = maxAngularRate;
+-    this.limiter = new DriveLimiter(drivetrain.paths.robot());
++    this.assist = drivetrain.myelin.driverAssist();
+   }
+ 
+   @Override
+@@ -89,16 +87,11 @@ public class TeleopDrive implements Command {
+    * already be moving; starting from zero would ask it to stop in one loop.
+    */
+   private void initialize() {
+-    limiter.reset(drivetrain.getFieldVelocity());
+-    lastTime = Utils.getCurrentTimeSeconds();
++    assist.reset();
+   }
+ 
+-  /** One loop: read the sticks, limit, send. */
++  /** One loop: read the sticks, then limit and send. */
+   private void execute() {
+-    double now = Utils.getCurrentTimeSeconds();
+-    double dt = Math.clamp(now - lastTime, 0.001, 0.1); // guards a skipped loop
+-    lastTime = now;
+-
+     // The left stick: how far it's pushed sets the speed, where it points sets the direction.
+     // Deadbanding the push, not each axis, means a diagonal starts moving as soon as a straight
+     // push does. Capped at 1: a stick's corners can read past it.
+@@ -119,10 +112,7 @@ public class TeleopDrive implements Command {
+             .rotateBy(drivetrain.getOperatorForwardDirection());
+     ChassisVelocities wanted =
+         new ChassisVelocities(fieldDirection.getX(), fieldDirection.getY(), turn * maxAngularRate);
+-    ChassisVelocities commanded = limiter.limit(wanted, dt);
+-    double[][] forces =
+-        limiter.wheelForces(drivetrain.getModuleLocations(), drivetrain.getPose().getRotation());
+-    drivetrain.driveFieldVelocity(commanded, forces[0], forces[1]);
++    ChassisVelocities commanded = assist.drive(wanted);
+ 
+     Telemetry.getTable(name()).log("Wanted", wanted);
+     Telemetry.getTable(name()).log("Commanded", commanded);
+diff --git a/src/main/java/frc/robot/opmodes/TeleopOpMode.java b/src/main/java/frc/robot/opmodes/TeleopOpMode.java
+index 69c3d54..a06fa4f 100644
+--- a/src/main/java/frc/robot/opmodes/TeleopOpMode.java
++++ b/src/main/java/frc/robot/opmodes/TeleopOpMode.java
+@@ -16,7 +16,8 @@ import frc.robot.commands.IntakeAssist;
+ import frc.robot.commands.TeleopDrive;
+ import frc.robot.generated.TunerConstants;
+ import frc.robot.subsystems.DriveMechanism;
+-import frc.robot.utils.Rail;
++import frc.robot.utils.DriveTuning;
++import frc.team5712.myelin.Rail;
+ import org.wpilib.command3.Command;
+ import org.wpilib.command3.button.CommandNiDsXboxController;
+ import org.wpilib.math.geometry.Pose2d;
+@@ -94,7 +95,8 @@ public class TeleopOpMode extends PeriodicOpMode {
+     // TODO: the real trench line and heading.
+     Rail trench =
+         Rail.through(new Translation2d(0.0, 1.0), Rotation2d.ZERO) // along field x, at y = 1 m
+-            .withHeading(Rotation2d.ZERO);
++            .withHeading(Rotation2d.ZERO)
++            .withPullIn(DriveTuning.RAIL_PULL_IN);
+     driver
+         .x()
+         .whileTrue(
+diff --git a/src/main/java/frc/robot/subsystems/DriveMechanism.java b/src/main/java/frc/robot/subsystems/DriveMechanism.java
+index 158c47a..b33aef0 100644
+--- a/src/main/java/frc/robot/subsystems/DriveMechanism.java
++++ b/src/main/java/frc/robot/subsystems/DriveMechanism.java
+@@ -8,11 +8,9 @@ import com.ctre.phoenix6.swerve.SwerveDrivetrain.SwerveDriveState;
+ import com.ctre.phoenix6.swerve.SwerveModule.DriveRequestType;
+ import com.ctre.phoenix6.swerve.SwerveRequest;
+ import frc.robot.generated.TunerConstants;
+-import frc.robot.utils.CenterFrame;
++import frc.robot.utils.AllianceFlip;
+ import frc.robot.utils.DriveTuning;
+-import frc.team5712.path.core.FieldFrame;
+-import frc.team5712.path.wpilib.PathLibrary;
+-import frc.team5712.path.wpilib.Pathfinding;
++import frc.team5712.myelin.Myelin;
+ import java.util.Optional;
+ import java.util.function.Supplier;
+ import org.wpilib.command3.Command;
+@@ -48,10 +46,13 @@ public class DriveMechanism implements Mechanism {
+   public static final double ODOMETRY_XY_STD_DEV = 0.02; // m
+   public static final double ODOMETRY_YAW_STD_DEV = 0.1; // rad, CTRE's default: the gyro is good
+ 
+-  // The path library: the robot's numbers (deploy/paths/robot.json), any paths drawn in the editor,
+-  // and the commands that drive to a pose or along a path. Teleop's limiter reads the same numbers.
+-  public final PathLibrary paths = PathLibrary.loadAll();
+-  private final Pathfinding pathfinding;
++  /**
++   * The path library, wired to this drivetrain: the robot's numbers (deploy/paths/robot.json), any
++   * paths drawn in the editor, the commands that drive to a pose or along a path, and teleop's
++   * limiter, which reads the same numbers. {@code DriveToPose} and {@code DriveToTag} are built
++   * from it.
++   */
++  public final Myelin myelin;
+ 
+   // Field-relative, blue-origin (the same frame as the pose). Closed-loop velocity uses the drive
+   // gains in TunerConstants, so slow final moves still happen.
+@@ -66,23 +67,13 @@ public class DriveMechanism implements Mechanism {
+ 
+   public DriveMechanism() {
+     // The library writes field poses from the middle of the field (WPILib 2027's way); this WPILib
+-    // release writes them from the blue corner. CenterFrame converts on the way in and out, here
+-    // and nowhere else. On red the library turns blue-written goals half a turn.
+-    pathfinding =
+-        new Pathfinding(
+-                paths,
+-                DriveTuning.follower(paths.robot()),
+-                () -> CenterFrame.convert(getPose()),
+-                () -> CenterFrame.convert(getFieldVelocity()),
+-                velocity -> driveFieldVelocity(CenterFrame.convert(velocity)),
+-                FieldFrame.RED_HALF_TURN)
+-            .withWheelForces(
+-                getModuleLocations(),
+-                (velocity, forcesX, forcesY) ->
+-                    driveFieldVelocity(
+-                        CenterFrame.convert(velocity),
+-                        CenterFrame.convert(forcesX),
+-                        CenterFrame.convert(forcesY)));
++    // release writes them from the blue corner. withCornerOrigin has the library convert on the way
++    // in and out. TODO: delete that line once WPILib moves the origin (allwpilib PR 9590).
++    myelin =
++        Myelin.load(this, this::getPose, this::getFieldVelocity, this::driveFieldVelocity)
++            .withCornerOrigin(AllianceFlip.fieldLength(), AllianceFlip.fieldWidth())
++            .withWheelForces(getModuleLocations(), this::driveFieldVelocity)
++            .withSettings(settings -> settings.easeInPerSecond(DriveTuning.EASE_IN));
+ 
+     drivetrain.setStateStdDevs(
+         VecBuilder.fill(ODOMETRY_XY_STD_DEV, ODOMETRY_XY_STD_DEV, ODOMETRY_YAW_STD_DEV));
+@@ -203,15 +194,6 @@ public class DriveMechanism implements Mechanism {
+     return drivetrain.getModuleLocations();
+   }
+ 
+-  /**
+-   * The path library's commands, already wired to this drivetrain: drive to a pose, follow a path
+-   * drawn in the editor, find a way round the field. {@code DriveToPose} and {@code DriveToTag} are
+-   * built from it. Its poses are written from the middle of the field ({@link CenterFrame}).
+-   */
+-  public Pathfinding pathfinding() {
+-    return pathfinding;
+-  }
+-
+   /**
+    * The robot's position on the field, from odometry. (0, 0) is always the blue alliance corner. It
+    * does not flip when you are on red.
+diff --git a/src/main/java/frc/robot/subsystems/vision/PieceTracker.java b/src/main/java/frc/robot/subsystems/vision/PieceTracker.java
+index 4ca0517..541c7dd 100644
+--- a/src/main/java/frc/robot/subsystems/vision/PieceTracker.java
++++ b/src/main/java/frc/robot/subsystems/vision/PieceTracker.java
+@@ -11,7 +11,7 @@ import com.limelightvision.LimelightResults;
+ import com.limelightvision.LimelightTarget;
+ import frc.robot.subsystems.DriveMechanism;
+ import frc.robot.utils.CameraRay;
+-import frc.team5712.path.wpilib.PieceMap;
++import frc.team5712.myelin.PieceMap;
+ import java.util.ArrayList;
+ import java.util.List;
+ import java.util.Optional;
+diff --git a/src/main/java/frc/robot/subsystems/vision/TagTracker.java b/src/main/java/frc/robot/subsystems/vision/TagTracker.java
+index a9390e7..5858f98 100644
+--- a/src/main/java/frc/robot/subsystems/vision/TagTracker.java
++++ b/src/main/java/frc/robot/subsystems/vision/TagTracker.java
+@@ -9,7 +9,7 @@ import com.limelightvision.FiducialTarget;
+ import com.limelightvision.Limelight;
+ import com.limelightvision.LimelightResults;
+ import frc.robot.subsystems.DriveMechanism;
+-import frc.team5712.path.wpilib.TagGoal;
++import frc.team5712.myelin.TagGoal;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.List;
+diff --git a/src/main/java/frc/robot/utils/CenterFrame.java b/src/main/java/frc/robot/utils/CenterFrame.java
+deleted file mode 100644
+index 8cf6f2e..0000000
+--- a/src/main/java/frc/robot/utils/CenterFrame.java
++++ /dev/null
+@@ -1,55 +0,0 @@
+-// Copyright (c) FIRST and other WPILib contributors.
+-// Open Source Software; you can modify and/or share it under the terms of
+-// the WPILib BSD license file in the root directory of this project.
+-
+-package frc.robot.utils;
+-
+-import org.wpilib.math.geometry.Pose2d;
+-import org.wpilib.math.geometry.Rotation2d;
+-import org.wpilib.math.kinematics.ChassisVelocities;
+-
+-/**
+- * Converts between the two ways of writing a place on the field.
+- *
+- * <ul>
+- *   <li><b>The robot's (this WPILib release):</b> (0, 0) is the blue alliance's corner and +X
+- *       points toward the red wall. Everything in this project is written this way.
+- *   <li><b>The path library's (WPILib from 2027 on):</b> (0, 0) is the middle of the field and +X
+- *       points toward the blue wall.
+- * </ul>
+- *
+- * <p>One is the other turned half a turn about the middle of the field, so the same sum converts in
+- * both directions. Only {@link frc.robot.subsystems.DriveMechanism} and the drive commands call
+- * this, where they hand a pose to the library or take a velocity back.
+- *
+- * <p>TODO: delete this class once the project moves to a WPILib release with the field's origin in
+- * the middle (allwpilib PR 9590). The two frames are then the same.
+- */
+-public final class CenterFrame {
+-  private CenterFrame() {}
+-
+-  /** A pose in the other frame: the same spot, the same way round. */
+-  public static Pose2d convert(Pose2d pose) {
+-    return new Pose2d(
+-        AllianceFlip.fieldLength() / 2.0 - pose.getX(),
+-        AllianceFlip.fieldWidth() / 2.0 - pose.getY(),
+-        pose.getRotation().plus(Rotation2d.PI));
+-  }
+-
+-  /**
+-   * A field-relative velocity in the other frame: x and y point the other way, the spin is the
+-   * same.
+-   */
+-  public static ChassisVelocities convert(ChassisVelocities fieldVelocity) {
+-    return new ChassisVelocities(-fieldVelocity.vx, -fieldVelocity.vy, fieldVelocity.omega);
+-  }
+-
+-  /** Field-relative forces in the other frame: each one points the other way. */
+-  public static double[] convert(double[] fieldForces) {
+-    double[] turned = new double[fieldForces.length];
+-    for (int i = 0; i < turned.length; i++) {
+-      turned[i] = -fieldForces[i];
+-    }
+-    return turned;
+-  }
+-}
+diff --git a/src/main/java/frc/robot/utils/DriveTuning.java b/src/main/java/frc/robot/utils/DriveTuning.java
+index 37cbeaa..9358ded 100644
+--- a/src/main/java/frc/robot/utils/DriveTuning.java
++++ b/src/main/java/frc/robot/utils/DriveTuning.java
+@@ -4,9 +4,6 @@
+ 
+ package frc.robot.utils;
+ 
+-import frc.team5712.path.core.RobotConfig;
+-import frc.team5712.path.follow.FollowerConfig;
+-
+ /**
+  * How the path library drives this robot: the few numbers that are about the controller, not the
+  * robot's body (those are in {@code deploy/paths/robot.json}). DriveToPose, DriveToTag, DriveOnRail
+@@ -18,7 +15,7 @@ public final class DriveTuning {
+   // How hard the last few centimeters are driven: speed = EASE_IN x the distance left. The
+   // library's own 12 made the robot twitch on its goal in the simulator with these drive gains; the
+   // old DriveToPose used 6. TODO: tune on the robot (higher settles sooner).
+-  private static final double EASE_IN = 8.0; // (m/s) per m
++  public static final double EASE_IN = 8.0; // (m/s) per m
+ 
+   /**
+    * How hard a rail pulls the robot onto its line: at most this share of the driver's speed along
+@@ -35,7 +32,7 @@ public final class DriveTuning {
+    *
+    * <p>0.5 is a starting point, not a measured answer. TODO: set it with a driver on the robot. Too
+    * high and pressing the button yanks the robot sideways; too low and it joins the rail too late
+-   * to be useful. One rail can have its own with {@code rail.withPullIn(...)}.
++   * to be useful. Give it to each rail: {@code rail.withPullIn(DriveTuning.RAIL_PULL_IN)}.
+    */
+   public static final double RAIL_PULL_IN = 0.5;
+ 
+@@ -55,9 +52,4 @@ public final class DriveTuning {
+    * high and the driver feels the robot steering; too low and the intake clips the ball's edge.
+    */
+   public static final double PIECE_EAGERNESS = 1.5;
+-
+-  /** The library's follower settings for {@code robot}. */
+-  public static FollowerConfig follower(RobotConfig robot) {
+-    return FollowerConfig.defaults(robot).toBuilder().easeInPerSecond(EASE_IN).build();
+-  }
+ }
+diff --git a/src/main/java/frc/robot/utils/Rail.java b/src/main/java/frc/robot/utils/Rail.java
+deleted file mode 100644
+index 2cc83bf..0000000
+--- a/src/main/java/frc/robot/utils/Rail.java
++++ /dev/null
+@@ -1,117 +0,0 @@
+-// Copyright (c) FIRST and other WPILib contributors.
+-// Open Source Software; you can modify and/or share it under the terms of
+-// the WPILib BSD license file in the root directory of this project.
+-
+-package frc.robot.utils;
+-
+-import org.wpilib.math.geometry.Pose2d;
+-import org.wpilib.math.geometry.Rotation2d;
+-import org.wpilib.math.geometry.Translation2d;
+-
+-/**
+- * A line on the field the robot is held to, like a train on a rail: under a trench, along a scoring
+- * platform, or toward a game piece. This class is only the line: where it is, which way it runs,
+- * where it ends, and which heading to hold. The path library does the driving ({@code RailLaw}):
+- *
+- * <ul>
+- *   <li><b>Across the rail</b> is a position problem: get back onto the line. The same speed rule
+- *       as {@link frc.robot.commands.DriveToPose}'s finish, the smallest of top speed, the speed we
+- *       can still stop from, and gentle near the line. It pulls at no more than {@code pullIn} of
+- *       the driver's speed along the rail, so the robot slides on at a fixed angle and the driver
+- *       chooses where it joins. The driver's own push toward the line counts in full; their push
+- *       away from it is ignored.
+- *   <li><b>Along the rail</b> is the driver's: their stick velocity, keeping only the part that
+- *       points along the line. Optional ends stop the robot like a goal would.
+- * </ul>
+- *
+- * <p>Heading is either locked or left to the driver. Everything is in field directions, blue
+- * origin, like the pose. Write rails for blue and call {@link #forAlliance()}.
+- *
+- * @param point any point on the rail
+- * @param direction which way the rail runs; "along" distances are measured from {@code point} this
+- *     way
+- * @param heading the heading to hold, or null to let the driver turn
+- * @param start the rail's near end, along-distance in metres (-infinity for none)
+- * @param end the rail's far end, along-distance in metres (+infinity for none)
+- * @param pullIn how hard the rail pulls the robot on, as a share of the driver's speed along it
+- *     ({@link DriveTuning#RAIL_PULL_IN} unless set)
+- */
+-public record Rail(
+-    Translation2d point,
+-    Rotation2d direction,
+-    Rotation2d heading,
+-    double start,
+-    double end,
+-    double pullIn) {
+-
+-  /** An endless rail through {@code point}, running {@code direction}, heading free. */
+-  public static Rail through(Translation2d point, Rotation2d direction) {
+-    return new Rail(
+-        point,
+-        direction,
+-        null,
+-        Double.NEGATIVE_INFINITY,
+-        Double.POSITIVE_INFINITY,
+-        DriveTuning.RAIL_PULL_IN);
+-  }
+-
+-  /**
+-   * A rail from one spot on the field to another: through {@code from}, pointing at {@code to},
+-   * ending at both. Handy when you know the two ends: drive the robot to each one, read the poses
+-   * in AdvantageScope, and paste them in. Heading free; add {@code withHeading} to hold one.
+-   */
+-  public static Rail between(Translation2d from, Translation2d to) {
+-    Translation2d run = to.minus(from);
+-    Rotation2d direction =
+-        run.getAngle()
+-            .orElseThrow(() -> new IllegalArgumentException("the two spots are the same"));
+-    return new Rail(from, direction, null, 0.0, run.getNorm(), DriveTuning.RAIL_PULL_IN);
+-  }
+-
+-  /** Also hold this heading. */
+-  public Rail withHeading(Rotation2d newHeading) {
+-    return new Rail(point, direction, newHeading, start, end, pullIn);
+-  }
+-
+-  /** Stop at these along-distances from {@code point}, like the ends of a platform. */
+-  public Rail between(double newStart, double newEnd) {
+-    return new Rail(point, direction, heading, newStart, newEnd, pullIn);
+-  }
+-
+-  /**
+-   * Pulls the robot onto the line at no more than this share of the driver's speed along the rail
+-   * (see {@link DriveTuning#RAIL_PULL_IN} for what the numbers feel like).
+-   */
+-  public Rail withPullIn(double shareOfDriverSpeed) {
+-    return new Rail(point, direction, heading, start, end, shareOfDriverSpeed);
+-  }
+-
+-  /** The rail for our alliance: the blue one turned 180 degrees about the field center on red. */
+-  public Rail forAlliance() {
+-    if (!AllianceFlip.isRed()) {
+-      return this;
+-    }
+-    // A line flips like a pose: the point moves, the direction turns. Along-distances keep their
+-    // meaning, so start and end stay as they are.
+-    Pose2d flipped = AllianceFlip.apply(new Pose2d(point, direction));
+-    return new Rail(
+-        flipped.getTranslation(),
+-        flipped.getRotation(),
+-        heading == null ? null : heading.plus(Rotation2d.PI),
+-        start,
+-        end,
+-        pullIn);
+-  }
+-
+-  /** This rail as the path library takes it. */
+-  public frc.team5712.path.follow.Rail line() {
+-    return new frc.team5712.path.follow.Rail(
+-        point.getX(),
+-        point.getY(),
+-        direction.getRadians(),
+-        heading == null ? Double.NaN : heading.getRadians(),
+-        start,
+-        end,
+-        pullIn);
+-  }
+-}
+diff --git a/src/test/java/frc/robot/utils/CenterFrameTest.java b/src/test/java/frc/robot/utils/CenterFrameTest.java
+deleted file mode 100644
+index 5f2a09f..0000000
+--- a/src/test/java/frc/robot/utils/CenterFrameTest.java
++++ /dev/null
+@@ -1,84 +0,0 @@
+-// Copyright (c) FIRST and other WPILib contributors.
+-// Open Source Software; you can modify and/or share it under the terms of
+-// the WPILib BSD license file in the root directory of this project.
+-
+-package frc.robot.utils;
+-
+-import static org.junit.jupiter.api.Assertions.assertEquals;
+-
+-import org.junit.jupiter.api.Test;
+-import org.wpilib.math.geometry.Pose2d;
+-import org.wpilib.math.geometry.Rotation2d;
+-import org.wpilib.math.kinematics.ChassisVelocities;
+-
+-class CenterFrameTest {
+-  private static final double EPS = 1e-9;
+-
+-  @Test
+-  void theBlueCornerIsHalfAFieldFromTheMiddle() {
+-    // The robot's (0, 0) is the blue corner. From the middle of the field, with +X toward the blue
+-    // wall, that corner is half a field along +X and half a field along +Y.
+-    Pose2d corner = CenterFrame.convert(new Pose2d(0.0, 0.0, Rotation2d.ZERO));
+-    assertEquals(AllianceFlip.fieldLength() / 2.0, corner.getX(), EPS);
+-    assertEquals(AllianceFlip.fieldWidth() / 2.0, corner.getY(), EPS);
+-    // Facing the red wall is 0 degrees for the robot and 180 for the library.
+-    assertEquals(180.0, Math.abs(corner.getRotation().getDegrees()), EPS);
+-  }
+-
+-  @Test
+-  void theMiddleOfTheFieldIsTheLibrarysOrigin() {
+-    Pose2d middle =
+-        CenterFrame.convert(
+-            new Pose2d(
+-                AllianceFlip.fieldLength() / 2.0,
+-                AllianceFlip.fieldWidth() / 2.0,
+-                Rotation2d.fromDegrees(90)));
+-    assertEquals(0.0, middle.getX(), EPS);
+-    assertEquals(0.0, middle.getY(), EPS);
+-    assertEquals(-90.0, middle.getRotation().getDegrees(), EPS);
+-  }
+-
+-  @Test
+-  void convertingTwiceGivesTheSamePoseBack() {
+-    Pose2d pose = new Pose2d(3.2, 1.7, Rotation2d.fromDegrees(35));
+-    Pose2d back = CenterFrame.convert(CenterFrame.convert(pose));
+-    assertEquals(pose.getX(), back.getX(), EPS);
+-    assertEquals(pose.getY(), back.getY(), EPS);
+-    assertEquals(pose.getRotation().getDegrees(), back.getRotation().getDegrees(), EPS);
+-  }
+-
+-  @Test
+-  void aRobotDrivingAtTheRedWallIsDrivingDownTheLibrarysX() {
+-    // The same motion, written both ways: where the robot is a moment later must agree.
+-    Pose2d start = new Pose2d(2.0, 3.0, Rotation2d.ZERO);
+-    ChassisVelocities velocity = new ChassisVelocities(1.5, -0.5, 0.3);
+-    double dt = 0.1;
+-    Pose2d later =
+-        new Pose2d(
+-            start.getX() + velocity.vx * dt,
+-            start.getY() + velocity.vy * dt,
+-            start.getRotation().plus(Rotation2d.fromRadians(velocity.omega * dt)));
+-
+-    Pose2d libraryStart = CenterFrame.convert(start);
+-    ChassisVelocities libraryVelocity = CenterFrame.convert(velocity);
+-    Pose2d libraryLater =
+-        new Pose2d(
+-            libraryStart.getX() + libraryVelocity.vx * dt,
+-            libraryStart.getY() + libraryVelocity.vy * dt,
+-            libraryStart.getRotation().plus(Rotation2d.fromRadians(libraryVelocity.omega * dt)));
+-
+-    Pose2d expected = CenterFrame.convert(later);
+-    assertEquals(expected.getX(), libraryLater.getX(), EPS);
+-    assertEquals(expected.getY(), libraryLater.getY(), EPS);
+-    assertEquals(0.0, expected.getRotation().minus(libraryLater.getRotation()).getRadians(), EPS);
+-    assertEquals(-1.5, libraryVelocity.vx, EPS);
+-  }
+-
+-  @Test
+-  void forcesPointTheOtherWay() {
+-    double[] turned = CenterFrame.convert(new double[] {10.0, -4.0, 0.0});
+-    assertEquals(-10.0, turned[0], EPS);
+-    assertEquals(4.0, turned[1], EPS);
+-    assertEquals(0.0, turned[2], EPS);
+-  }
+-}
+diff --git a/src/test/java/frc/robot/utils/PieceAssistTest.java b/src/test/java/frc/robot/utils/PieceAssistTest.java
+index 169d5ce..c8e19cd 100644
+--- a/src/test/java/frc/robot/utils/PieceAssistTest.java
++++ b/src/test/java/frc/robot/utils/PieceAssistTest.java
+@@ -7,7 +7,10 @@ package frc.robot.utils;
+ import static org.junit.jupiter.api.Assertions.assertEquals;
+ import static org.junit.jupiter.api.Assertions.assertTrue;
+ 
+-import frc.team5712.path.wpilib.RailDrive;
++import frc.team5712.myelin.DriverAssist;
++import frc.team5712.path.core.FieldSpeeds;
++import frc.team5712.path.core.Vec2;
++import frc.team5712.path.follow.PieceAssist;
+ import java.util.List;
+ import java.util.Optional;
+ import java.util.function.DoubleFunction;
+@@ -67,6 +70,17 @@ class PieceAssistTest {
+ 
+   // ---- Choosing the piece ----
+ 
++  /** The library's choice ({@code PieceAssist.choose}), with no memory of an earlier one. */
++  private static Optional<Translation2d> choosePiece(
++      List<Translation2d> pieces, Translation2d intake, ChassisVelocities driver) {
++    List<Vec2> points = pieces.stream().map(p -> new Vec2(p.getX(), p.getY())).toList();
++    return PieceAssist.choose(
++            points,
++            new Vec2(intake.getX(), intake.getY()),
++            new FieldSpeeds(driver.vx, driver.vy, driver.omega))
++        .map(chosen -> pieces.get(points.indexOf(chosen)));
++  }
++
+   // Only the piece the driver is heading for: one 10 degrees off the stick wins over one 40 off,
+   // a piece behind is never chosen, and no stick means no help.
+   @Test
+@@ -77,11 +91,9 @@ class PieceAssistTest {
+     Translation2d fortyOff = new Translation2d(1.0, Math.tan(Math.toRadians(40)));
+     Translation2d behind = new Translation2d(-1.0, 0.0);
+     assertEquals(
+-        Optional.of(tenOff),
+-        RailDrive.choosePiece(List.of(fortyOff, behind, tenOff), intake, ahead));
+-    assertTrue(RailDrive.choosePiece(List.of(fortyOff, behind), intake, ahead).isEmpty());
+-    assertTrue(
+-        RailDrive.choosePiece(List.of(tenOff), intake, new ChassisVelocities(0.1, 0, 0)).isEmpty());
++        Optional.of(tenOff), choosePiece(List.of(fortyOff, behind, tenOff), intake, ahead));
++    assertTrue(choosePiece(List.of(fortyOff, behind), intake, ahead).isEmpty());
++    assertTrue(choosePiece(List.of(tenOff), intake, new ChassisVelocities(0.1, 0, 0)).isEmpty());
+   }
+ 
+   // ---- Driving to the ball ----
+@@ -96,15 +108,19 @@ class PieceAssistTest {
+       DoubleFunction<ChassisVelocities> sticks,
+       double seconds) {
+     Pose2d pose = start;
+-    RailDrive assist = TestRobot.assist();
+-    assist.reset(startVelocity);
++    DriverAssist assist = TestRobot.assist();
++    TestRobot.pose = pose;
++    TestRobot.velocity = startVelocity;
++    assist.reset();
+     ChassisVelocities commanded = startVelocity;
+     ChassisVelocities running = startVelocity;
+     double maxSideAsk = 0;
+     double maxRatio = 0;
+     for (int i = 1; i <= Math.round(seconds / DT); i++) {
+       ChassisVelocities driver = sticks.apply(i * DT);
+-      ChassisVelocities next = assist.towardPiece(List.of(ball), pose, TO_INTAKE, driver, MAX, DT);
++      TestRobot.pose = pose;
++      TestRobot.tick(DT);
++      ChassisVelocities next = assist.driveTowardPiece(List.of(ball), TO_INTAKE, driver);
+       Optional<Translation2d> piece = assist.chosenPiece();
+       ChassisVelocities wanted = assist.wanted();
+       double speed = Math.hypot(driver.vx, driver.vy);
+@@ -159,8 +175,7 @@ class PieceAssistTest {
+     assertTrue(pass.passed(), "never reached the ball");
+     assertTrue(pass.miss() < 0.03, "missed by " + pass.miss());
+     assertTrue(
+-        pass.maxSideRatio() <= frc.team5712.path.follow.PieceAssist.ASSIST_RATIO + 1e-9,
+-        "ratio " + pass.maxSideRatio());
++        pass.maxSideRatio() <= PieceAssist.ASSIST_RATIO + 1e-9, "ratio " + pass.maxSideRatio());
+   }
+ 
+   // Slow and careful, from a standstill: 1 m/s, ball 30 cm off line, 2 m away.
+@@ -199,12 +214,14 @@ class PieceAssistTest {
+     Pose2d pose = new Pose2d(1.0, 0, Rotation2d.ZERO);
+     Translation2d intake = pose.transformBy(TO_INTAKE).getTranslation();
+     ChassisVelocities back = new ChassisVelocities(-MAX, 0, 0);
+-    Optional<Translation2d> piece =
+-        RailDrive.choosePiece(List.of(new Translation2d(4.4, 0.4)), intake, back);
++    Optional<Translation2d> piece = choosePiece(List.of(new Translation2d(4.4, 0.4)), intake, back);
+     assertTrue(piece.isEmpty());
+-    RailDrive assist = TestRobot.assist();
+-    assist.reset(new ChassisVelocities(MAX, 0, 0));
+-    assist.towardPiece(List.of(new Translation2d(4.4, 0.4)), pose, TO_INTAKE, back, MAX, DT);
++    DriverAssist assist = TestRobot.assist();
++    TestRobot.pose = pose;
++    TestRobot.velocity = new ChassisVelocities(MAX, 0, 0);
++    assist.reset();
++    TestRobot.tick(DT);
++    assist.driveTowardPiece(List.of(new Translation2d(4.4, 0.4)), TO_INTAKE, back);
+     ChassisVelocities wanted = assist.wanted();
+     assertEquals(-MAX, wanted.vx, 1e-9);
+     assertEquals(0.0, wanted.vy, 1e-9);
+@@ -216,7 +233,7 @@ class PieceAssistTest {
+     Pose2d pose = new Pose2d(0, 0, Rotation2d.ZERO);
+     Translation2d intake = pose.transformBy(TO_INTAKE).getTranslation();
+     assertTrue(
+-        RailDrive.choosePiece(List.of(new Translation2d(1.0, 0.2)), intake, new ChassisVelocities())
++        choosePiece(List.of(new Translation2d(1.0, 0.2)), intake, new ChassisVelocities())
+             .isEmpty());
+   }
+ }
+diff --git a/src/test/java/frc/robot/utils/RailTest.java b/src/test/java/frc/robot/utils/RailTest.java
+index 64bcbe5..660b090 100644
+--- a/src/test/java/frc/robot/utils/RailTest.java
++++ b/src/test/java/frc/robot/utils/RailTest.java
+@@ -7,7 +7,8 @@ package frc.robot.utils;
+ import static org.junit.jupiter.api.Assertions.assertEquals;
+ import static org.junit.jupiter.api.Assertions.assertTrue;
+ 
+-import frc.team5712.path.wpilib.RailDrive;
++import frc.team5712.myelin.DriverAssist;
++import frc.team5712.myelin.Rail;
+ import java.util.function.DoubleFunction;
+ import org.junit.jupiter.api.Test;
+ import org.wpilib.math.geometry.Pose2d;
+@@ -33,9 +34,10 @@ class RailTest {
+   private static final double MAX = 4.5; // m/s, top speed
+   private static final double SPIN = 6.0; // rad/s, full turn stick
+ 
+-  private static final Rail LOCKED =
+-      Rail.through(new Translation2d(0.0, 1.0), Rotation2d.ZERO).withHeading(Rotation2d.ZERO);
+-  private static final Rail FREE = Rail.through(new Translation2d(0.0, 1.0), Rotation2d.ZERO);
++  private static final Rail FREE =
++      Rail.through(new Translation2d(0.0, 1.0), Rotation2d.ZERO)
++          .withPullIn(DriveTuning.RAIL_PULL_IN);
++  private static final Rail LOCKED = FREE.withHeading(Rotation2d.ZERO);
+ 
+   private static final ChassisVelocities FULL_FORWARD = new ChassisVelocities(MAX, 0, 0);
+   private static final ChassisVelocities FULL_BACK = new ChassisVelocities(-MAX, 0, 0);
+@@ -63,8 +65,10 @@ class RailTest {
+       DoubleFunction<ChassisVelocities> sticks,
+       double seconds) {
+     Pose2d pose = start;
+-    RailDrive assist = TestRobot.assist();
+-    assist.reset(startVelocity);
++    DriverAssist assist = TestRobot.assist();
++    TestRobot.pose = pose;
++    TestRobot.velocity = startVelocity;
++    assist.reset();
+     ChassisVelocities commanded = startVelocity;
+     ChassisVelocities running = startVelocity; // what the robot is doing: last loop's command
+     double side = Math.signum(Math.round((start.getY() - 1.0) * 1e6));
+@@ -74,7 +78,9 @@ class RailTest {
+     double maxWheelAsk = 0;
+     double maxX = start.getX();
+     for (int i = 1; i <= Math.round(seconds / DT); i++) {
+-      ChassisVelocities next = assist.onRail(rail.line(), pose, sticks.apply(i * DT), MAX, DT);
++      TestRobot.pose = pose;
++      TestRobot.tick(DT);
++      ChassisVelocities next = assist.driveOnRail(rail, sticks.apply(i * DT), MAX);
+       ChassisVelocities wanted = assist.wanted();
+       double ask = Math.hypot(wanted.vx, wanted.vy);
+       maxAsk = Math.max(maxAsk, ask);
+@@ -104,8 +110,8 @@ class RailTest {
+       }
+       boolean on =
+           Math.abs(off) < 0.01
+-              && (rail.heading() == null
+-                  || Math.abs(pose.getRotation().minus(rail.heading()).getDegrees()) < 1.0);
++              && (rail.heading().isEmpty()
++                  || Math.abs(pose.getRotation().minus(rail.heading().get()).getDegrees()) < 1.0);
+       if (!on) {
+         settledAt = -1;
+       } else if (settledAt < 0) {
+@@ -291,7 +297,7 @@ class RailTest {
+   // A platform: the rail ends at 3 m. Full stick toward the end stops there, not past it.
+   @Test
+   void stopsAtTheEnd() {
+-    Rail platform = LOCKED.between(Double.NEGATIVE_INFINITY, 3.0);
++    Rail platform = LOCKED.withEnds(Double.NEGATIVE_INFINITY, 3.0);
+     Run run =
+         drive(
+             platform,
+@@ -306,14 +312,12 @@ class RailTest {
+   // No heading on the rail: the driver turns.
+   @Test
+   void freeHeadingIsTheDrivers() {
+-    RailDrive assist = TestRobot.assist();
+-    assist.reset(new ChassisVelocities());
+-    assist.onRail(
+-        FREE.line(),
+-        new Pose2d(1.0, 1.0, Rotation2d.ZERO),
+-        new ChassisVelocities(1.0, 0, 2.0),
+-        MAX,
+-        DT);
++    DriverAssist assist = TestRobot.assist();
++    TestRobot.pose = new Pose2d(1.0, 1.0, Rotation2d.ZERO);
++    TestRobot.velocity = new ChassisVelocities();
++    assist.reset();
++    TestRobot.tick(DT);
++    assist.driveOnRail(FREE, new ChassisVelocities(1.0, 0, 2.0), MAX);
+     assertEquals(2.0, assist.wanted().omega, 1e-9);
+   }
+ 
+@@ -322,7 +326,7 @@ class RailTest {
+   void angledRail() {
+     Rotation2d angle = Rotation2d.fromDegrees(30);
+     Translation2d point = new Translation2d(1.0, 1.0);
+-    Rail rail = Rail.through(point, angle);
++    Rail rail = Rail.through(point, angle).withPullIn(DriveTuning.RAIL_PULL_IN);
+     Translation2d start = point.plus(new Translation2d(0.5, Rotation2d.fromDegrees(120)));
+     Run run =
+         drive(
+@@ -342,10 +346,10 @@ class RailTest {
+   void betweenTwoSpots() {
+     Translation2d from = new Translation2d(0.0, 0.0);
+     Translation2d to = new Translation2d(2.0, 2.0);
+-    Rail rail = Rail.between(from, to);
++    Rail rail = Rail.between(from, to).withPullIn(DriveTuning.RAIL_PULL_IN);
+     assertEquals(45.0, rail.direction().getDegrees(), 1e-9);
+-    assertEquals(0.0, rail.start(), 1e-9);
+-    assertEquals(Math.hypot(2.0, 2.0), rail.end(), 1e-9);
++    assertEquals(0.0, rail.startMeters(), 1e-9);
++    assertEquals(Math.hypot(2.0, 2.0), rail.endMeters(), 1e-9);
+     Run run =
+         drive(
+             rail,
+diff --git a/src/test/java/frc/robot/utils/TestRobot.java b/src/test/java/frc/robot/utils/TestRobot.java
+index ec87f1a..f2e0db7 100644
+--- a/src/test/java/frc/robot/utils/TestRobot.java
++++ b/src/test/java/frc/robot/utils/TestRobot.java
+@@ -4,46 +4,72 @@
+ 
+ package frc.robot.utils;
+ 
++import frc.team5712.myelin.DriverAssist;
++import frc.team5712.myelin.Myelin;
+ import frc.team5712.path.core.RobotConfig;
+-import frc.team5712.path.core.RobotFile;
+-import frc.team5712.path.wpilib.DriveLimiter;
+-import frc.team5712.path.wpilib.RailDrive;
+-import java.io.IOException;
+-import java.io.UncheckedIOException;
+-import java.nio.file.Files;
+-import java.nio.file.Path;
++import java.io.File;
++import org.wpilib.math.geometry.Pose2d;
+ import org.wpilib.math.kinematics.ChassisVelocities;
+ 
+ /**
+  * The robot the tests drive: the numbers the real one deploys ({@code deploy/paths/robot.json}),
+- * and the path library's limiter built from them, so a test's simulated robot is held to the same
+- * limits as the real one.
++ * and the path library loaded from them as the real robot loads it, so a test's simulated robot is
++ * held to the same limits as the real one.
++ *
++ * <p>The library reads the robot's pose, velocity and clock itself, so a test sets them here before
++ * each loop: {@link #pose}, {@link #velocity}, and {@link #tick} for the time.
+  */
+ final class TestRobot {
+   private TestRobot() {}
+ 
++  /** Where the simulated robot is: what the library reads as its pose. */
++  static Pose2d pose = new Pose2d();
++
++  /** How it is moving, field-relative: read when a driver assist is reset. */
++  static ChassisVelocities velocity = new ChassisVelocities();
++
++  /** The last velocity the library sent to the drivetrain. */
++  static ChassisVelocities sent = new ChassisVelocities();
++
++  private static double time;
++
++  // Blue alliance, the settings DriveMechanism uses, and no corner origin: these tests drive in one
++  // frame and never hand the library a field pose to convert.
++  private static final Myelin MYELIN =
++      Myelin.load(
++              new File("src/main/deploy/paths"),
++              null,
++              () -> pose,
++              () -> velocity,
++              command -> sent = command)
++          .withClock(() -> time)
++          .withAlliance(() -> false)
++          .withSettings(settings -> settings.easeInPerSecond(DriveTuning.EASE_IN));
++
+   /** The deployed robot file. */
+   static RobotConfig config() {
+-    try {
+-      return RobotFile.read(Files.readString(Path.of("src/main/deploy/paths/robot.json")));
+-    } catch (IOException e) {
+-      throw new UncheckedIOException(e);
+-    }
++    return MYELIN.robot();
+   }
+ 
+-  /** A fresh rail and piece-assist drive, with the settings the robot's commands use. */
+-  static RailDrive assist() {
+-    return new RailDrive(DriveTuning.follower(config()));
++  /** A fresh driver assist, with the settings the robot's commands use. */
++  static DriverAssist assist() {
++    return MYELIN.driverAssist();
+   }
+ 
+-  private static final DriveLimiter LIMITER = new DriveLimiter(config());
++  /** One loop of time passes. */
++  static void tick(double dt) {
++    time += dt;
++  }
+ 
+   /**
+    * One loop of the limiter: the velocity to command next, as close to {@code wanted} as the robot
+    * can get from {@code current} in {@code dt} seconds.
+    */
+   static ChassisVelocities limit(ChassisVelocities current, ChassisVelocities wanted, double dt) {
+-    LIMITER.reset(current);
+-    return LIMITER.limit(wanted, dt);
++    DriverAssist assist = assist();
++    velocity = current;
++    assist.reset();
++    tick(dt);
++    return assist.drive(wanted);
+   }
+ }

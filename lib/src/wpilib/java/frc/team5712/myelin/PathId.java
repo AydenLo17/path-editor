@@ -1,4 +1,4 @@
-package frc.team5712.path.wpilib;
+package frc.team5712.myelin;
 
 /**
  * A path by name, checked by the compiler: the editor generates an enum of every path file

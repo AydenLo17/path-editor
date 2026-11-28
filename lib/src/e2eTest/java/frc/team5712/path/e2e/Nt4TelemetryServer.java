@@ -1,6 +1,7 @@
 package frc.team5712.path.e2e;
 
-import frc.team5712.path.core.FieldFrame;
+import frc.team5712.myelin.Myelin;
+import frc.team5712.myelin.PathCommand;
 import frc.team5712.path.core.FieldSpeeds;
 import frc.team5712.path.core.PathEvent;
 import frc.team5712.path.core.PathFile;
@@ -8,9 +9,6 @@ import frc.team5712.path.core.PathSample;
 import frc.team5712.path.core.Pose;
 import frc.team5712.path.follow.PathFollower;
 import frc.team5712.path.tools.FixturePaths;
-import frc.team5712.path.wpilib.Conversions;
-import frc.team5712.path.wpilib.FollowPathCommand;
-import frc.team5712.path.wpilib.PathLibrary;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.List;
@@ -20,6 +18,7 @@ import org.wpilib.command3.Mechanism;
 import org.wpilib.command3.Scheduler;
 import org.wpilib.hardware.hal.HAL;
 import org.wpilib.math.geometry.Pose2d;
+import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.networktables.NetworkTableInstance;
 import org.wpilib.networktables.NetworkTablesJNI;
 import org.wpilib.telemetry.Telemetry;
@@ -28,8 +27,8 @@ import org.wpilib.telemetry.TelemetryTable;
 
 /**
  * A real NetworkTables 4 server (WPILib's ntcore, from the 2027 alpha-7 jars and desktop natives) with a
- * robot on it: the S-curve, with events, loaded through PathLibrary and followed by a real PathFollower
- * inside FollowPathCommand on {@link SimDrive}, in real time at 50 Hz, over and over. What it publishes:
+ * robot on it: the S-curve, with events, loaded through Myelin and followed by a real PathFollower
+ * inside its follow command on {@link SimDrive}, in real time at 50 Hz, over and over. What it publishes:
  *
  * <ul>
  *   <li>the follower's telemetry, as robot code would (PathTelemetry under /Telemetry/Path/SCurve and
@@ -70,10 +69,6 @@ public final class Nt4TelemetryServer {
     PathFile.write(FixturePaths.sCurve().withEvents(List.of(
         PathEvent.atMeters("intakeDown", 0.0), PathEvent.atWaypoint("spinUp", 1.5), PathEvent.atWaypoint("shoot", 3.0))),
         file.toPath());
-    PathLibrary library = PathLibrary.loadAll(dir);
-    for (String name : library.eventNames()) {
-      library.bindEvent(name, Command.noRequirements(co -> {}).named(name));
-    }
 
     TelemetryTable robot = Telemetry.getTable("Robot");
     TelemetryTable harness = Telemetry.getTable("Harness");
@@ -85,6 +80,16 @@ public final class Nt4TelemetryServer {
       }
     };
 
+    SimDrive[] sim = {null};
+    double[] clock = {0.0};
+    Myelin myelin = EndToEndRun.withSuiteSettings(Myelin.load(dir, drivetrain, () -> sim[0].measuredPose(),
+            () -> sim[0].measuredVelocity(), v -> sim[0].command(v)))
+        .withClock(() -> clock[0])
+        .withAlliance(() -> false);
+    for (String name : myelin.eventNames()) {
+      myelin.on(name, Command.noRequirements(co -> {}).named(name));
+    }
+
     System.out.println("NT4 READY port=" + port);
     System.out.flush();
     long start = System.nanoTime();
@@ -92,16 +97,13 @@ public final class Nt4TelemetryServer {
     int run = 0;
     while ((System.nanoTime() - start) / 1e9 < seconds) {
       // one run of the path, in real time
-      PathSample s0 = library.get("SCurve").sample(0);
+      PathSample s0 = myelin.path("SCurve").sample(0);
       SimDrive drive = new SimDrive(new Pose(s0.xMeters(), s0.yMeters(), s0.headingRadians()), new FieldSpeeds(0, 0, 0), run++);
       double runStart = (System.nanoTime() - start) / 1e9;
-      double[] clock = {0.0};
-      PathFollower follower = new PathFollower(library.get("SCurve"), EndToEndRun.followerConfig(library));
-      FollowPathCommand command = new FollowPathCommand("SCurve", drivetrain, follower,
-          drive::measuredPose, drive::measuredVelocity, drive::command, FieldFrame.RED_HALF_TURN)
-          .withClock(() -> clock[0])
-          .withFrame(() -> FieldFrame.BLUE)
-          .withEvents(library);
+      sim[0] = drive;
+      clock[0] = 0.0;
+      PathCommand command = myelin.follow("SCurve");
+      PathFollower follower = command.follower();
       scheduler.schedule(command);
       double finishedAt = Double.NaN;
       double sumSq = 0.0;
@@ -113,7 +115,8 @@ public final class Nt4TelemetryServer {
         clock[0] = now - runStart;
         drive.advanceTo(clock[0]);
         scheduler.run();
-        robot.log("Pose", Conversions.toPose2d(drive.truePose()), Pose2d.struct);
+        Pose truth = drive.truePose();
+        robot.log("Pose", new Pose2d(truth.xMeters(), truth.yMeters(), new Rotation2d(truth.headingRadians())), Pose2d.struct);
         if (Double.isNaN(finishedAt)) {
           double ct = follower.crossTrackMeters();
           sumSq += ct * ct;

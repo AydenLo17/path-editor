@@ -3,9 +3,9 @@ package frc.team5712.path.e2e;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import frc.team5712.myelin.Myelin;
 import frc.team5712.path.core.FieldFrame;
 import frc.team5712.path.e2e.EndToEndRun.EventResult;
-import frc.team5712.path.wpilib.PathLibrary;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,6 +22,8 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.wpilib.command3.Command;
+import org.wpilib.command3.Mechanism;
+import org.wpilib.command3.Scheduler;
 
 /**
  * Phase 6: every path authored in the editor, start to finish on the "robot".
@@ -29,7 +31,7 @@ import org.wpilib.command3.Command;
  * <ol>
  *   <li>The editor (Playwright, editor/app/e2e-author) authored the paths and saved them to
  *       e2e/out/robot-project, with its preview numbers in e2e/out/preview.json.
- *   <li>Here {@link PathLibrary#loadAll(File)} loads that folder as the robot loads deploy/paths, and every
+ *   <li>Here {@link Myelin#load} loads that folder as the robot loads deploy/paths, and every
  *       event name is bound to a command that records the true pose when it runs.
  *   <li>Each path (a rolling chain counts as one) runs through Commands v3, on blue and on both red
  *       flips, on {@link SimDrive} at 50 Hz: once to the end, and once cancelled halfway.
@@ -42,7 +44,17 @@ class PathEndToEndTest {
   private static final Path REPORT = Path.of(System.getProperty("e2e.report", "../e2e/RESULTS.md"));
   private static final FieldFrame[] FRAMES = {FieldFrame.BLUE, FieldFrame.RED_HALF_TURN, FieldFrame.RED_MIRROR};
 
-  private static PathLibrary library;
+  /** One scheduler and one drivetrain mechanism for the suite; each run has its own SimDrive behind them. */
+  private static final Scheduler SCHEDULER = Scheduler.createIndependentScheduler();
+  private static final Mechanism MECHANISM = new Mechanism() {
+    @Override
+    public Scheduler getRegisteredScheduler() {
+      return SCHEDULER;
+    }
+  };
+  /** The library as the robot loads it, and again for a field that is mirrored between the alliances. */
+  private static Myelin library;
+  private static Myelin mirrored;
   private static Preview preview;
   /** The run the recording event commands report to. */
   private static EndToEndRun current;
@@ -58,18 +70,32 @@ class PathEndToEndTest {
   static void load() throws IOException {
     File paths = DIR.resolve("robot-project/src/main/deploy/paths").toFile();
     assertTrue(paths.isDirectory(), paths + " is missing: author the suite first (node tools/e2e.mjs)");
-    library = PathLibrary.loadAll(paths);
+    library = load(paths);
+    mirrored = load(paths).withMirroredField();
     preview = Preview.read(DIR.resolve("preview.json"));
-    for (String name : library.eventNames()) {
-      library.bindEvent(name, Command.noRequirements(co -> current.record(name)).named("record " + name));
+  }
+
+  /** deploy/paths as the robot loads it, wired to whichever run is in progress, every event recording. */
+  private static Myelin load(File paths) {
+    Myelin myelin = EndToEndRun.withSuiteSettings(Myelin.load(paths, MECHANISM, () -> current.measuredPose(),
+            () -> current.measuredVelocity(), v -> current.command(v)))
+        .withClock(() -> current.clock())
+        .withAlliance(() -> current.frame() != FieldFrame.BLUE);
+    for (String name : myelin.eventNames()) {
+      myelin.on(name, Command.noRequirements(co -> current.record(name)).named("record " + name));
     }
+    return myelin.requireAllEventsBound();
+  }
+
+  private static Myelin libraryFor(FieldFrame frame) {
+    return frame == FieldFrame.RED_MIRROR ? mirrored : library;
   }
 
   @Test
   void everyEventNameIsBoundAndEveryPathHasAPreview() {
     assertEquals(Set.of(), library.unboundEventNames());
     assertEquals(preview.paths().stream().map(Preview.PathPreview::name).collect(java.util.stream.Collectors.toSet()),
-        library.all().keySet());
+        library.pathNames());
     assertTrue(library.eventNames().size() >= 5, "the suite uses several event names: " + library.eventNames());
   }
 
@@ -97,8 +123,8 @@ class PathEndToEndTest {
         String name = String.join(" → ", chain) + ", " + frame;
         tests.add(DynamicTest.dynamicTest(name, () -> {
           long seed = name.hashCode();
-          EndToEndRun full = start(new EndToEndRun(library, preview, chain, frame, Double.NaN)).run(seed);
-          EndToEndRun cut = start(new EndToEndRun(library, preview, chain, frame, 0.5)).run(seed + 1);
+          EndToEndRun full = start(new EndToEndRun(libraryFor(frame), SCHEDULER, preview, chain, frame, Double.NaN)).run(seed);
+          EndToEndRun cut = start(new EndToEndRun(libraryFor(frame), SCHEDULER, preview, chain, frame, 0.5)).run(seed + 1);
           rows.add(new Row(String.join(" → ", chain), frame, full, cut));
           List<String> failures = new ArrayList<>(full.failures);
           cut.failures.forEach(f -> failures.add("interrupted: " + f));

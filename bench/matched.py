@@ -270,7 +270,7 @@ def run_options(m):
     return {
         "ours": ("ours_v2", {"robot": {"tractionShare": MARGIN}}),
         "ours_opt": ("ours_opt", {"robot": {"tractionShare": MARGIN}}),
-        # ours as drawn, sending the wheel forces too (FollowPathCommand.withWheelForces); not on the page: --methods
+        # ours as drawn, sending the wheel forces too (Myelin.withWheelForces); not on the page: --methods
         "ours_ff": ("ours_v2", {"robot": {"tractionShare": MARGIN}, "ff": True}),
         "choreo": ("choreo", {"ff": True}),
         "choreo_hold": ("choreo", {"kp": 10.0, "kp_rot": 7.5, "ff": True, "hold": True, "hold_deg": 0.5}),

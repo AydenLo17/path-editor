@@ -138,7 +138,7 @@ public final class BenchServer {
     double buildMs = (System.nanoTime() - t0) / 1e6;
     follower = new PathFollower(path, b.build());
     goal = Optional.empty();
-    follower.bindGoal(() -> goal, msg.get("goalSmoothingSeconds") == null ? 0.0 : number(msg, "goalSmoothingSeconds"));
+    follower.bindGoal(() -> goal);
     Map<String, Object> r = new LinkedHashMap<>();
     r.put("ok", Boolean.TRUE);
     r.put("lengthMeters", path.lengthMeters());
@@ -188,13 +188,13 @@ public final class BenchServer {
     path = plan.path();
     follower = new PathFollower(path, b.build());
     goal = Optional.empty();
-    follower.bindGoal(() -> goal, msg.get("goalSmoothingSeconds") == null ? 0.0 : number(msg, "goalSmoothingSeconds"));
+    follower.bindGoal(() -> goal);
     describe(plan, r);
     return line(r);
   }
 
   /**
-   * An on-the-fly run as the robot's {@code Pathfinding} commands make one: {@link OnTheFly} plans from the start
+   * An on-the-fly run as the robot's {@code Myelin.driveTo} commands make one: {@link OnTheFly} plans from the start
    * state with the 0.15 m pathfinder when its route isn't much longer, else the 0.05 m one, starts the follower,
    * and re-plans after a shove or a moved goal ({@code otfgoal}). Then {@code step} drives it. Both pathfinders
    * are built once per field, robot and limits and kept, as at boot.
@@ -305,7 +305,7 @@ public final class BenchServer {
     r.put("cmd", List.of(cmd.vxMetersPerSecond(), cmd.vyMetersPerSecond(), cmd.omegaRadPerSec()));
     FieldSpeeds acc = follower.commandedAcceleration();
     r.put("acc", List.of(acc.vxMetersPerSecond(), acc.vyMetersPerSecond(), acc.omegaRadPerSec()));
-    if (wheelForces != null) { // the robot's own sum, as FollowPathCommand.withWheelForces sends it
+    if (wheelForces != null) { // the robot's own sum, as Myelin.withWheelForces sends it
       double[][] f = wheelForces.forAcceleration(acc, pose(msg.get("pose")).headingRadians());
       List<Object> forces = new ArrayList<>();
       for (int i = 0; i < f[0].length; i++) {

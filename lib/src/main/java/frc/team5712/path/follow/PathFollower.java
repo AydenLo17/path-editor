@@ -108,10 +108,7 @@ public final class PathFollower {
 
   // Moving goal
   private Supplier<Optional<Pose>> goalSupplier;
-  private double goalSmoothingSeconds; // 0: the supplier's estimates are followed as given
-  private Pose seenGoal; // the supplier's estimates, averaged if asked (blue frame); null until the first one
-  private int seenCount;
-  private int jumpsInARow;
+  private Pose seenGoal; // the supplier's last estimate (blue frame); null until the first one
 
   private BooleanSupplier finishGate; // null: finish as soon as the robot has settled on the goal
 
@@ -201,21 +198,7 @@ public final class PathFollower {
    * path also plans again round the obstacles when its goal moves far: {@code OnTheFly}.)
    */
   public PathFollower bindGoal(Supplier<Optional<Pose>> goal) {
-    return bindGoal(goal, 0.0);
-  }
-
-  /**
-   * {@link #bindGoal(Supplier)} for estimates that arrive raw, with a camera's centimetre or two of noise each
-   * loop. Followed as given, the robot chases the noise and never settles, so they are averaged: all of them
-   * equally at first (the best guess at a goal that stands still), then over {@code smoothingSeconds} (0.5 s
-   * suits a goal that stands still or creeps). Estimates more than 25 cm or 20° from the average are a
-   * new goal once three in a row say so; one stray one is ignored. Leave it at 0 for a supplier that already filters, and above all for one whose goal
-   * moves with the robot's own pose corrections (a goal held in the odometry frame): averaging would make it
-   * lag them.
-   */
-  public PathFollower bindGoal(Supplier<Optional<Pose>> goal, double smoothingSeconds) {
     this.goalSupplier = goal;
-    this.goalSmoothingSeconds = smoothingSeconds;
     return this;
   }
 
@@ -248,8 +231,6 @@ public final class PathFollower {
     this.active = path;
     this.goal = baseGoal;
     this.seenGoal = null;
-    this.seenCount = 0;
-    this.jumpsInARow = 0;
     FieldSpeeds cmd = frame.toBlue(handedCommand);
     limiter.reset(cmd.vxMetersPerSecond(), cmd.vyMetersPerSecond(), cmd.omegaRadPerSec());
     Pose p = frame.toBlue(measuredPose);
@@ -295,7 +276,7 @@ public final class PathFollower {
 
     measuredSpeed = Math.hypot(vel.vxMetersPerSecond(), vel.vyMetersPerSecond());
     measuredOmega = vel.omegaRadPerSec();
-    pollGoal(pose, dt);
+    pollGoal(pose);
     updateProgress(pose);
     double remaining = active.lengthMeters() - s;
     if (phase == Phase.TRACKING && readyToFinish(remaining)) {
@@ -675,13 +656,7 @@ public final class PathFollower {
   /** Closer than this past the finish's radius, a moved goal is left to the DriveToPose finish. */
   private static final double MIN_TAIL_METERS = 0.15;
 
-  /** An estimate this far from the average is a new goal, not noise: the average starts again from it. */
-  private static final double GOAL_JUMP_METERS = 0.25;
-  private static final double GOAL_JUMP_RADIANS = Math.toRadians(20.0);
-  /** ... once this many in a row say so (Precision-Drive's TagTracker rule). */
-  private static final int GOAL_JUMPS_TO_RESTART = 3;
-
-  private void pollGoal(Pose pose, double dt) {
+  private void pollGoal(Pose pose) {
     if (goalSupplier == null) {
       return;
     }
@@ -689,8 +664,7 @@ public final class PathFollower {
     if (next.isEmpty()) {
       return; // hold the last estimate
     }
-    Pose seen = frame.toBlue(next.get());
-    seenGoal = goalSmoothingSeconds > 0.0 ? averaged(seen, dt) : seen;
+    seenGoal = frame.toBlue(next.get());
     if (phase == Phase.TERMINAL) {
       goal = seenGoal; // the DriveToPose law simply drives to it
       return;
@@ -706,25 +680,6 @@ public final class PathFollower {
         > TERMINAL_RADIUS_METERS + MIN_TAIL_METERS) {
       rebuildTail();
     }
-  }
-
-  private Pose averaged(Pose seen, double dt) {
-    boolean jump = seenGoal != null
-        && (Math.hypot(seen.xMeters() - seenGoal.xMeters(), seen.yMeters() - seenGoal.yMeters()) > GOAL_JUMP_METERS
-            || Math.abs(Angles.wrap(seen.headingRadians() - seenGoal.headingRadians())) > GOAL_JUMP_RADIANS);
-    if (jump && ++jumpsInARow < GOAL_JUMPS_TO_RESTART) {
-      return seenGoal; // one stray estimate (a wrong tag, a flipped solve) is not a new goal
-    }
-    jumpsInARow = 0;
-    if (seenGoal == null || jump) {
-      seenCount = 1;
-      return seen;
-    }
-    seenCount++;
-    double k = Math.max(1.0 / seenCount, 1.0 - Math.exp(-dt / goalSmoothingSeconds));
-    return new Pose(seenGoal.xMeters() + k * (seen.xMeters() - seenGoal.xMeters()),
-        seenGoal.yMeters() + k * (seen.yMeters() - seenGoal.yMeters()),
-        Angles.wrap(seenGoal.headingRadians() + k * Angles.wrap(seen.headingRadians() - seenGoal.headingRadians())));
   }
 
   /**

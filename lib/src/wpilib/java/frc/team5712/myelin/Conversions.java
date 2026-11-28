@@ -1,4 +1,4 @@
-package frc.team5712.path.wpilib;
+package frc.team5712.myelin;
 
 import frc.team5712.path.core.FieldFrame;
 import frc.team5712.path.core.FieldSpeeds;
@@ -10,7 +10,7 @@ import org.wpilib.math.geometry.Rotation2d;
 import org.wpilib.math.kinematics.ChassisVelocities;
 
 /** Between WPILib's types and the core's, and the alliance as a {@link FieldFrame}. */
-public final class Conversions {
+final class Conversions {
   private Conversions() {}
 
   public static Pose toPose(Pose2d pose) {

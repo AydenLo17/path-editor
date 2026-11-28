@@ -5,7 +5,7 @@
 
 Six fields, `--pairs` seeded start/goal pairs each: the 2026 field, an open field, narrow gaps, a U-shaped trap,
 dense clutter and a dog-leg corridor. Every method plans at 4 m/s and 6 m/s^2. Ours runs the library defaults
-the way the robot's Pathfinding commands build it: the 0.15 m pathfinder first, the 0.05 m one when the wide
+the way the robot's Myelin.driveTo commands build it: the 0.15 m pathfinder first, the 0.05 m one when the wide
 route is much longer or there is none.
 
 Modes (each pair):

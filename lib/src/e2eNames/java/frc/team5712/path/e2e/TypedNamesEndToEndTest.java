@@ -7,8 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import frc.robot.PathEditorNames;
-import frc.team5712.path.wpilib.PathLibrary;
+import frc.team5712.myelin.Myelin;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -28,23 +27,23 @@ class TypedNamesEndToEndTest {
   @Test
   void theGeneratedNamesMatchDeployAndWorkEverywhere() {
     File deploy = DIR.resolve("robot-project/src/main/deploy/paths").toFile();
-    // loadAll finds frc.robot.PathEditorNames (the project's package) and checks it: a stale class throws here
-    PathLibrary library = PathLibrary.loadAll(deploy);
-    assertSame(library, library.requireNames(PathEditorNames.class));
+    // load finds frc.robot.PathEditorNames (the project's package) and checks it: a stale class throws here
+    Myelin myelin = Myelin.load(deploy, null, () -> null, () -> null, v -> {});
 
-    assertEquals(library.all().keySet(), Arrays.stream(Paths.values()).map(Paths::fileName).collect(Collectors.toSet()));
+    assertEquals(myelin.pathNames(), Arrays.stream(Paths.values()).map(Paths::fileName).collect(Collectors.toSet()));
     for (Paths p : Paths.values()) {
-      assertSame(library.get(p.fileName()), library.get(p));
+      assertSame(myelin.path(p.fileName()), myelin.path(p));
+      assertSame(myelin.path(p), myelin.follow(p).follower().path());
     }
-    assertEquals(library.eventNames(), Arrays.stream(Events.values()).map(Events::eventName).collect(Collectors.toSet()));
+    assertEquals(myelin.eventNames(), Arrays.stream(Events.values()).map(Events::eventName).collect(Collectors.toSet()));
     for (Events e : Events.values()) {
-      library.bindEvent(e, Command.noRequirements(co -> {}).named(e.eventName()));
+      assertSame(myelin, myelin.on(e, Command.noRequirements(co -> {}).named(e.eventName())));
     }
-    assertSame(library, library.requireAllEventsBound());
-    assertEquals(Set.of(), library.unboundEventNames());
-    assertEquals(library.namedPoints().keySet(), Arrays.stream(Points.values()).map(Points::pointName).collect(Collectors.toSet()));
+    assertSame(myelin, myelin.requireAllEventsBound());
+    assertEquals(Set.of(), myelin.unboundEventNames());
+    assertEquals(myelin.pointNames(), Arrays.stream(Points.values()).map(Points::pointName).collect(Collectors.toSet()));
     for (Points p : Points.values()) {
-      assertTrue(Double.isFinite(library.namedPoint(p)[0]), p.name());
+      assertTrue(Double.isFinite(myelin.point(p).getX()), p.name());
     }
   }
 }

@@ -122,7 +122,13 @@ export interface Scene {
 
 // --------------------------------------------------------------------------------------------- helpers
 
-const ROBOT: RobotConfig = DEFAULT_ROBOT;
+/**
+ * The robot a new project in the editor starts with (editor/app/src/model/project.ts, DEFAULT_ROBOT_SETTINGS):
+ * the library's default plus a stator limit and a spin acceleration cap. The cap matters. With none in the
+ * robot file the plan assumes the robot can stop a spin at once, while the follower's limiter allows 720°/s²,
+ * and a turn that finishes at the end of a path swings about 28° past and comes back.
+ */
+const ROBOT: RobotConfig = { ...DEFAULT_ROBOT, statorCurrentLimitAmps: 150.0, maxAngularRadPerSecSquared: 12.0 };
 const BUMPERS: [number, number] = [DEFAULT_PLANNER.bumperLengthMeters, DEFAULT_PLANNER.bumperWidthMeters];
 const FIELD: [number, number] = [field2026.field.length_m, field2026.field.width_m];
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -185,15 +191,39 @@ export function clearance(trace: FollowTrace): number {
   return Math.max(0, closest);
 }
 
+/** A scene's robot may turn at most this far past its path's final heading before settling, degrees. */
+const MAX_HEADING_SWING_DEGREES = 5;
+
+/** How far the heading swung past where the path ends, in the direction it was turning, degrees. */
+export function headingOvershoot(path: Path, trace: FollowTrace, frame: FieldFrame = 'BLUE'): number {
+  const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+  const flip = (h: number) => (frame === 'BLUE' ? h : frame === 'RED_HALF_TURN' ? h + Math.PI : Math.PI - h);
+  const goal = flip(path.sample(path.lengthMeters).headingRadians);
+  // the way it was turning as it came in: the sign of the plan's last turn
+  let turning = 0;
+  for (let s = path.lengthMeters; s >= 0 && turning === 0; s -= 0.02) {
+    const d = wrap(goal - flip(path.sample(s).headingRadians));
+    if (Math.abs(d) > 1e-3) turning = Math.sign(d);
+  }
+  if (turning === 0) return 0;
+  let worst = 0;
+  for (const h of trace.heading) worst = Math.max(worst, turning * wrap(h - goal));
+  return (worst * 180) / Math.PI;
+}
+
 /**
  * Drives `path` on the 2026 field and fails the build if the robot comes within MIN_CLEARANCE of anything:
- * a documentation robot that clips an obstacle teaches the wrong thing.
+ * or swings its heading well past the end: a documentation robot that does either teaches the wrong thing.
  */
 function driveOnField(what: string, path: Path, frame: FieldFrame = 'BLUE', shove: Shove | null = null): FollowTrace {
   const trace = drive(path, frame, shove);
   const closest = clearance(trace);
   if (closest < MIN_CLEARANCE) {
     throw new Error(`docs scene "${what}": the robot comes within ${(closest * 100).toFixed(1)} cm of an obstacle or wall`);
+  }
+  const swing = headingOvershoot(path, trace, frame);
+  if (swing > MAX_HEADING_SWING_DEGREES) {
+    throw new Error(`docs scene "${what}": the heading swings ${swing.toFixed(1)}° past the path's final heading`);
   }
   return trace;
 }

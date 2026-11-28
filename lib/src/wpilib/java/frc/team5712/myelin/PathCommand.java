@@ -146,9 +146,9 @@ public final class PathCommand implements Command {
   }
 
   /**
-   * Plans with this footprint's outline (robot.json's, or {@code "bumpers"}, the default), read when the
-   * command starts and at every re-plan: e.g. {@code () -> intake.isOut() ? "intakeOut" : "bumpers"}. It is
-   * about planning round obstacles, so it changes nothing on a drawn path.
+   * Plans with this footprint's outline (robot.json's, or {@code "bumpers"}, the default), read once, when the
+   * command starts: e.g. {@code () -> intake.isOut() ? "intakeOut" : "bumpers"}. Re-plans during that run keep
+   * the same outline. It is about planning round obstacles, so it changes nothing on a drawn path.
    */
   public PathCommand withFootprint(Supplier<String> footprintName) {
     this.footprint = footprintName;
@@ -210,7 +210,8 @@ public final class PathCommand implements Command {
 
   @Override
   public Set<Mechanism> requirements() {
-    return Set.of(myelin.drive);
+    // a library loaded without a drivetrain (a test's) requires nothing
+    return myelin.drive == null ? Set.of() : Set.of(myelin.drive);
   }
 
   @Override

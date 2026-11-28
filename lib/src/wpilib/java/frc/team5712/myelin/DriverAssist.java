@@ -3,12 +3,11 @@ package frc.team5712.myelin;
 import frc.team5712.path.core.FieldFrame;
 import frc.team5712.path.core.FieldSpeeds;
 import frc.team5712.path.core.Vec2;
+import frc.team5712.path.follow.FollowerConfig;
 import frc.team5712.path.follow.PieceAssist;
 import frc.team5712.path.follow.RailFollower;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import org.wpilib.math.geometry.Pose2d;
 import org.wpilib.math.geometry.Transform2d;
@@ -43,8 +42,12 @@ public final class DriverAssist {
   static final double MAX_LOOP_SECONDS = 0.1;
 
   private final Myelin myelin;
-  private final RailFollower follower;
-  private final Map<Rail, frc.team5712.path.follow.Rail> lines = new IdentityHashMap<>();
+  private RailFollower follower;
+  /** The settings the follower was built with: it is rebuilt at a reset if they have changed since. */
+  private FollowerConfig builtWith;
+  /** The last rail driven and its line in this alliance's frame: only one is kept, so nothing grows. */
+  private Rail lastRail;
+  private frc.team5712.path.follow.Rail lastLine;
   private FieldFrame frame = FieldFrame.BLUE;
   private double lastTime = Double.NaN;
   private Optional<Translation2d> chosenPiece = Optional.empty();
@@ -52,7 +55,8 @@ public final class DriverAssist {
 
   DriverAssist(Myelin myelin) {
     this.myelin = myelin;
-    this.follower = new RailFollower(myelin.settings);
+    this.builtWith = myelin.settings;
+    this.follower = new RailFollower(builtWith);
   }
 
   /**
@@ -61,9 +65,13 @@ public final class DriverAssist {
    * it was chasing.
    */
   public void reset() {
+    if (builtWith != myelin.settings) { // withSettings was called since this was made
+      builtWith = myelin.settings;
+      follower = new RailFollower(builtWith);
+    }
     follower.reset(Conversions.toFieldSpeeds(myelin.fieldVelocity.get()));
     frame = myelin.frame();
-    lines.clear();
+    lastRail = null;
     lastTime = myelin.clock.getAsDouble();
     chosenPiece = Optional.empty();
   }
@@ -100,8 +108,11 @@ public final class DriverAssist {
    */
   public ChassisVelocities driveOnRail(Rail rail, ChassisVelocities sticks, double maxSpeed) {
     double dt = loopSeconds();
-    frc.team5712.path.follow.Rail line = lines.computeIfAbsent(rail, r -> r.line(myelin, frame));
-    FieldSpeeds command = follower.step(line, Conversions.toPose(myelin.pose.get()),
+    if (rail != lastRail) {
+      lastRail = rail;
+      lastLine = rail.line(myelin, frame);
+    }
+    FieldSpeeds command = follower.step(lastLine, Conversions.toPose(myelin.pose.get()),
         Conversions.toFieldSpeeds(sticks), maxSpeed, dt);
     return send(command, follower.commandedAcceleration());
   }

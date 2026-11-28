@@ -209,8 +209,8 @@ public final class Myelin {
    * Write the pose for the blue alliance: it is turned for red when the command starts.
    */
   public PathCommand driveTo(Pose2d blueGoal) {
-    Pose p = poseIn(blueGoal);
-    return PathCommand.planning(this, "Pathfind", frame -> frame.fromBlue(p), null);
+    // converted when the command starts, not here: withCornerOrigin may be called after this
+    return PathCommand.planning(this, "Pathfind", frame -> frame.fromBlue(poseIn(blueGoal)), null);
   }
 
   /** Drives to an editor named point ({@code Points.X}), arriving at {@code heading}. Both turned for red. */
@@ -221,8 +221,8 @@ public final class Myelin {
   /** {@link #driveTo(PointId, Rotation2d)} by the point's name as the editor shows it. */
   public PathCommand driveTo(String pointName, Rotation2d heading) {
     double[] xy = library.namedPoint(pointName);
-    Pose p = new Pose(xy[0], xy[1], headingIn(heading.getRadians()));
-    return PathCommand.planning(this, "Pathfind " + pointName, frame -> frame.fromBlue(p), null);
+    return PathCommand.planning(this, "Pathfind " + pointName,
+        frame -> frame.fromBlue(new Pose(xy[0], xy[1], headingIn(heading.getRadians()))), null);
   }
 
   /**
@@ -299,7 +299,10 @@ public final class Myelin {
     return library.namedPoints().keySet();
   }
 
-  /** A named point ({@code Points.X}) as the editor wrote it: for the blue alliance, from the middle of the field. */
+  /**
+   * A named point ({@code Points.X}), for the blue alliance, written as the robot's own pose is written: from
+   * the blue corner once {@link #withCornerOrigin} is set, else from the middle of the field.
+   */
   public Translation2d point(PointId point) {
     return point(point.pointName());
   }
@@ -307,18 +310,19 @@ public final class Myelin {
   /** {@link #point(PointId)} by the point's name. */
   public Translation2d point(String pointName) {
     double[] xy = library.namedPoint(pointName);
-    return new Translation2d(xy[0], xy[1]);
+    return poseOut(new Pose(xy[0], xy[1], 0.0)).getTranslation();
   }
 
   /**
    * The pathfinder over field.json's obstacles for the bumpers, its graph built at load: for code that plans
-   * by hand with {@code frc.team5712.path.plan}.
+   * by hand with {@code frc.team5712.path.plan}. It works in the library's own frame (the middle of the field,
+   * +X toward the blue wall) whatever {@link #withCornerOrigin} says.
    */
   public Pathfinder pathfinder() {
     return library.pathfinder();
   }
 
-  /** How long loading took, milliseconds: every path built, the field's graph, and the planner's warm-up. */
+  /** How long loading took, milliseconds: every path built, then the field's graph with the planner's warm-up. */
   public double loadMillis() {
     return library.buildMillis() + library.fieldMillis();
   }

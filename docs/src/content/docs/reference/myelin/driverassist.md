@@ -70,7 +70,8 @@ assist.driveTowardPiece(onField, robotToIntake, fromTheSticks);   // nudged onto
 
 - **Everything is in the frame the robot's pose is in**: the sticks, the pieces and the velocity returned. `withCornerOrigin` changes nothing here.
 - **Only a `Rail` is turned for red.** It is turned the first time it is used after `reset()`.
-- **Make each `Rail` once and keep it.** The assist remembers every `Rail` object it is given until the next `reset()`, so a new one every loop piles up.
+- **Make each `Rail` once and keep it.** The assist works out a rail's line the first time it sees that object, so a new `Rail` every loop repeats the work.
+- **Settings are picked up at `reset()`.** A `myelin.withSettings` call made after the assist was created applies from its next reset.
 - **A first call without `reset()` resets first.**
 - **Releasing the button is the way off a rail.** A stick pushed straight across the rail does not move a robot that is on it.
 - **With no piece chosen**, `driveTowardPiece` sends the driver's velocity through the limiter, the same as plain teleop.

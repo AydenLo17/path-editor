@@ -64,9 +64,7 @@ Each returns the same `Myelin`, so they chain after `load`.
 | `withClock(DoubleSupplier seconds)` | `Timer.getTimestamp()` | Replaces the clock, in seconds. Read when a command starts and every loop. For tests and replay. |
 | `withAlliance(BooleanSupplier isRed)` | The driver station's alliance. Unknown counts as blue. | Replaces the alliance lookup. Read as each command starts and when a driver assist is reset. |
 
-:::caution
-Call `withCornerOrigin` before you build any command. `driveTo` converts its pose when the command is built, so a command built before the call keeps a pose in the wrong frame.
-:::
+The options may be set in any order, before or after you build commands. A goal is converted when its command starts.
 
 ## Events
 
@@ -109,9 +107,9 @@ Each call builds a new [`PathCommand`](/reference/myelin/pathcommand/). Build th
 | `eventNames()` | `Set<String>` | Every event name the loaded paths use, sorted. |
 | `unboundEventNames()` | `Set<String>` | The event names with no command yet, sorted. |
 | `pointNames()` | `Set<String>` | Every named point loaded. Empty when there is no project file. |
-| `point(PointId point)` | `Translation2d` | A named point as the editor wrote it, in meters: for blue, from the field center, +X toward the blue wall. `withCornerOrigin` does not change it. |
+| `point(PointId point)` | `Translation2d` | A named point, in meters, for blue, written as the robot's own pose is written: from the blue corner once `withCornerOrigin` is set, otherwise from the field center. Not turned for red. |
 | `point(String pointName)` | `Translation2d` | The same, by the point's name. Throws `NoSuchElementException`, listing the points that exist, if there is none. |
-| `pathfinder()` | [`Pathfinder`](/reference/plan/pathfinder/) | The pathfinder over `field.json`'s obstacles for the bumpers, built at load. It works in the library's own frame. For code that plans by hand. |
+| `pathfinder()` | [`Pathfinder`](/reference/plan/pathfinder/) | The pathfinder over `field.json`'s obstacles for the bumpers, built at load. It works in the library's own frame (the field center, +X toward the blue wall) whatever `withCornerOrigin` says. For code that plans by hand. |
 | `loadMillis()` | `double` | How long loading took, in milliseconds: building every path, then the field, the pathfinders and their warm-up. |
 
 ## What load reads

@@ -34,7 +34,7 @@ Robot code needs one import: `frc.team5712.myelin.*`. The editor's generated `Pa
 | `Pathfinding.withFrame(Supplier<FieldFrame>)` | `myelin.withAlliance(BooleanSupplier isRed)` |
 | robot code converting corner-origin poses, velocities and forces (Precision-Drive's `CenterFrame`) | `myelin.withCornerOrigin(fieldLength, fieldWidth)` |
 
-`withSettings`, `withClock`, `withAlliance`, `withWheelForces` and `withMirroredField` may be called at any time;
+`withSettings`, `withClock`, `withAlliance`, `withWheelForces`, `withMirroredField` and `withCornerOrigin` may be called at any time, before or after commands are built (a goal is converted when its command starts);
 `withSettings` applies to commands built after it, the rest to every command.
 
 ## Commands
@@ -86,7 +86,7 @@ On `driveToThenFollow`, `withMovingGoal`, `finishWhen` and `withTolerance` are n
 | `paths.namedPoint(Points.X)` (a `double[]`) | `myelin.point(Points.X)` (a `Translation2d`) |
 | `paths.namedPoints()` | `myelin.pointNames()` |
 | `paths.pathfinder()` | `myelin.pathfinder()` |
-| `paths.buildMillis()`, `fieldMillis()`, `warmUpMillis()` | `myelin.loadMillis()` (their sum) |
+| `paths.buildMillis()`, `fieldMillis()`, `warmUpMillis()` | `myelin.loadMillis()` (building the paths plus the field, whose time includes the warm-up) |
 | `paths.requireNames(Class)` | removed from the public API: `Myelin.load` runs the check itself |
 | `paths.loadField(...)`, `pathfinder(String)`, `widePathfinder()`, `widePathfinder(String)`, `footprintNames()`, `hasFieldFile()` | not public |
 | `PathLibrary.SUFFIX`, `FIELD_FILE`, `PROJECT_FILE`, `PROJECT_SCHEMA`, `NAMES_CLASS`, `DEFAULT_FIELD_LENGTH`, `DEFAULT_FIELD_WIDTH`, `OPEN_FLOOR_METERS` | not public |

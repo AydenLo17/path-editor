@@ -32,10 +32,10 @@ test("the documentation clip: draw a path and preview it", async ({ page }) => {
   // the path the documentation's animations drive, placed at a pace a reader can follow
   for (const [x, y] of [
     [6.9, -3.0],
-    [5.3, -1.6],
+    [5.4, -1.7],
     [3.65, -1.52],
-    [2.3, -2.3],
-    [1.2, -0.9],
+    [2.0, -1.52],
+    [1.2, -0.4],
   ]) {
     const p = await fieldPoint(page, x!, y!);
     await page.mouse.move(p.x, p.y, { steps: 24 });

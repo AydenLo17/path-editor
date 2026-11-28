@@ -42,6 +42,9 @@ somewhere else, set `DOCS_BASE` (for example `/`) and `DOCS_SITE` when building.
 | `files/` | Every key of every file the library reads | Anyone editing a file by hand |
 | `reference/<package>/` | One page per public class | Anyone looking up a method |
 
+The home page (`index.mdx`) is the overview: what the library does, which group of pages to read, and what to
+know before relying on it. There is no separate overview page in `start/` or `concepts/`; do not add one.
+
 The sidebar is not these folders. It is grouped by what the reader is doing (autonomous paths, driving to a spot,
 teleop, on the robot; then how it works, by stage) and is written out in `astro.config.mjs`. A new guide or
 concept page must be added there. Regrouping never changes a page's address. `start/`, `files/` and `reference/`

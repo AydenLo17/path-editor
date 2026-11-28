@@ -7,7 +7,7 @@ sidebar:
 
 `TagGoal` filters your camera's sightings of one AprilTag into a steady pose to drive to, measured from the tag itself and not from the field map.
 
-You meet it when you align on a scoring position. [Tag alignment](/guides/tag-alignment/) is the guide.
+You meet it when you align on a scoring position. [Goals from a camera](/guides/moving-goals/#align-on-a-tag) is the guide.
 
 ## Example
 

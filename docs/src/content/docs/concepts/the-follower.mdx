@@ -15,20 +15,18 @@ one field-relative velocity for the drivetrain.
 
 ## What it does
 
-The path and the follower are built in robot init. `start()` does no path work. Robot code then calls `step()`
-once per loop until `isFinished()` is true.
+Robot code calls `step()` once per loop until `isFinished()`
+is true.
 
-1. **Frame.** The pose, the velocity and any moving goal are converted into the blue frame with the
-   [`FieldFrame`](/reference/core/fieldframe/) given to `start()`. The output is converted back at the end.
-2. **Moving goal.** If a goal is bound, its supplier is read. See [Moving goals](/concepts/moving-goals/).
-3. **Progress.** It finds `s`, the distance along the path of the point closest to the robot, near the last `s`.
-4. **Pick a law.** One of the three laws below gives the wanted velocity.
-5. **Limiter.** The [output limiter](/concepts/output-limiter/) returns the closest velocity the robot can reach
+1. **Frame.** The pose, the velocity and any [moving goal](/concepts/moving-goals/) are converted into the blue
+   frame with the [`FieldFrame`](/reference/core/fieldframe/) given to `start()`. The output is converted back
+   at the end.
+2. **Progress.** It finds `s`, the distance along the path of the point closest to the robot.
+3. **Pick a law.** One of the three laws below gives the wanted velocity.
+4. **Limiter.** The [output limiter](/concepts/output-limiter/) returns the closest velocity the robot can reach
    this loop without slipping.
-6. **Events.** Events the robot is passing are fired. See [Path events](/concepts/path-events/).
-7. **Finished.** It checks whether the path is done.
-
-## The three laws
+5. **Events.** Events the robot is passing are fired. See [Path events](/concepts/path-events/).
+6. **Finished.** It checks whether the path is done.
 
 | Law | When | What it does |
 | --- | --- | --- |
@@ -36,38 +34,14 @@ once per loop until `isFinished()` is true.
 | `turnOnTheSpot` | A path whose two waypoints are at the same place | Spins at the plan's rate. Progress comes from the heading and never goes backward. `crossTrackKp` holds the point. |
 | `driveToGoal` | Less than 0.3 m to go and no more than 2° left to turn, on a path that stops | Drives straight at the goal with the [stopping law](/concepts/stopping-law/). Telemetry changes from `TRACKING` to `TERMINAL`. |
 
-`followPath` works in this order.
-
-1. **Read ahead.** The plan is read one latency ahead in plan time. The lead is never less than one loop.
-
-   ```text
-   s⁺ = s_plan( t_plan(s) + τ )
-   ```
-
-2. **Along the path.** The speed points along the path's direction at `s⁺`. It is the smaller of the plan's speed
-   and the stopping law's braking curve.
-
-   ```text
-   speed = min( plan speed at s⁺ ,  sqrt(v_end² + 2·a·(d − v·τ)) )
-   ```
-
-   `d` is the distance left, `v` the speed last commanded, `a` the braking deceleration, `τ` `latencySeconds`.
-3. **Across the path.** The **cross-track error** times `crossTrackKp` pushes back toward the path. With the
-   default of 5, a robot 10 cm off is asked for 0.5 m/s sideways.
-4. **Heading.** The spin rate is the plan's turn rate at `s⁺`, plus `headingKp` times the heading error, capped
-   at the spin limit.
-
-Reading the direction at `s⁺` starts the turn early in a curve, by `v²κτ`.
-
-## When it finishes
+`followPath` reads the plan one latency ahead. It drives along the path at the smaller of the plan's speed and
+the stopping law's braking curve. The **cross-track error** times `crossTrackKp` pushes back toward the path,
+and `headingKp` times the heading error corrects the spin.
 
 | End | Finished when |
 | --- | --- |
 | A path that stops | Within `positionToleranceMeters` and `headingToleranceRadians`, measured speed below 0.05 m/s, all held for 0.1 s, and the `finishWhen` condition, if any, is true |
 | A rolling end, with end speed above zero | The loop nearest to crossing the line through the path's end, within 0.5 m of the end |
-
-After a rolling end, `endCommand()` returns the last velocity commanded. The next follower takes it in
-`start(..., handedCommand)`, and its read-ahead grows from zero over the first 0.3 s.
 
 ## When something goes wrong
 
@@ -78,15 +52,16 @@ After a rolling end, `endCommand()` returns the last velocity commanded. The nex
 
 :::caution
 The follower has no slip detection. On a floor with less grip than the robot file says, it follows the same plan
-and slides. Fix the robot file. See [Traction](/concepts/traction/).
+and slides. See [Traction](/concepts/traction/).
 :::
 
 ## The numbers
 
-[`FollowerConfig`](/reference/follow/followerconfig/) holds the eight settings a team may change. These are the
-library's defaults, not tuned values for any robot.
+The first eight are the [`FollowerConfig`](/reference/follow/followerconfig/) settings a team may change, at the
+library's defaults, not tuned values for any robot. The rest are constants inside `PathFollower`. They are not
+public and cannot be changed from robot code.
 
-| Setting | Default | What it does |
+| Name | Value | Meaning |
 | --- | --- | --- |
 | `latencySeconds` | 0.05 s | How far ahead the plan is read, and the reaction time in the stopping law. Measure it on the robot. |
 | `crossTrackKp` | 5 m/s per meter | Sideways speed per meter off the path. |
@@ -96,13 +71,6 @@ library's defaults, not tuned values for any robot.
 | `headingEaseInPerSecond` | 5 rad/s per radian | The same for heading. |
 | `positionToleranceMeters` | 0.02 m | Finished: this close to the goal. |
 | `headingToleranceRadians` | 1° in radians | Finished: this well turned. |
-
-The spin limits come from the robot file, or are 540°/s and 720°/s² when the file leaves them out.
-
-These constants inside `PathFollower` are not public and cannot be changed from robot code.
-
-| Constant | Value | Meaning |
-| --- | --- | --- |
 | `NOMINAL_LOOP_SECONDS` | 0.02 s | The loop time assumed when two steps share a timestamp, and the smallest read-ahead. |
 | `WINDOW_METERS` | 0.5 m | The search window for progress, and the shove threshold. |
 | `TERMINAL_RADIUS_METERS` | 0.3 m | `driveToGoal` takes over this far from a stopping end. |
@@ -119,15 +87,17 @@ These constants inside `PathFollower` are not public and cannot be changed from 
 | `GOAL_JUMP_METERS`, `GOAL_JUMP_RADIANS` | 0.25 m, 20° | An averaged estimate this far off is a new goal, not noise. |
 | `GOAL_JUMPS_TO_RESTART` | 3 | That many in a row are needed before the average starts again. |
 
-In simulation, growing the read-ahead over 0.3 s cut the wheel slip on a three-path chain from 600 ms to 330 ms
-with the same total time.
+The spin limits come from the robot file, or are 540°/s and 720°/s² when the file leaves them out.
 
 ## What it does not do
 
 - **It does not avoid obstacles.**
 - **It does not detect wheel slip** or change its limits during a run.
 - **It does not re-plan after a shove.** It steers back. [On-the-fly paths](/concepts/on-the-fly/) do re-plan.
-- **It has not run on a real robot.** The numbers here come from the simulator.
+
+:::note
+It has not run on a real robot. The numbers here come from the simulator.
+:::
 
 ## More
 

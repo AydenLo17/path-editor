@@ -158,6 +158,46 @@ function drive(path: Path, frame: FieldFrame = 'BLUE', shove: Shove | null = nul
   return runFollowerSim(path, followerConfig(ROBOT), DEFAULT_DRIVE, frame, shove, 0.5, path.totalTimeSeconds + 6);
 }
 
+const FIELD_MAP = fieldFromJson(field2026);
+/** A scene on the 2026 field must keep the bumpers at least this far from every obstacle and wall, metres. */
+const MIN_CLEARANCE = 0.1;
+
+/** The closest the bumpers came to an obstacle or a wall over a run, metres (0 = touching). */
+export function clearance(trace: FollowTrace): number {
+  const [length, wide] = BUMPERS;
+  let closest = Infinity;
+  for (let i = 0; i < trace.x.length; i++) {
+    const c = Math.cos(trace.heading[i]!);
+    const sn = Math.sin(trace.heading[i]!);
+    const qx: number[] = [];
+    const qy: number[] = [];
+    for (const [dx, dy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const) {
+      const lx = (dx * length) / 2;
+      const ly = (dy * wide) / 2;
+      qx.push(trace.x[i]! + lx * c - ly * sn);
+      qy.push(trace.y[i]! + lx * sn + ly * c);
+    }
+    for (const o of FIELD_MAP.obstacles) closest = Math.min(closest, o.distanceToPolygon(qx, qy));
+    for (let k = 0; k < 4; k++) {
+      closest = Math.min(closest, FIELD[0] / 2 - Math.abs(qx[k]!), FIELD[1] / 2 - Math.abs(qy[k]!));
+    }
+  }
+  return Math.max(0, closest);
+}
+
+/**
+ * Drives `path` on the 2026 field and fails the build if the robot comes within MIN_CLEARANCE of anything:
+ * a documentation robot that clips an obstacle teaches the wrong thing.
+ */
+function driveOnField(what: string, path: Path, frame: FieldFrame = 'BLUE', shove: Shove | null = null): FollowTrace {
+  const trace = drive(path, frame, shove);
+  const closest = clearance(trace);
+  if (closest < MIN_CLEARANCE) {
+    throw new Error(`docs scene "${what}": the robot comes within ${(closest * 100).toFixed(1)} cm of an obstacle or wall`);
+  }
+  return trace;
+}
+
 /** A trace as a track, at 25 samples a second. */
 function track(trace: FollowTrace, kind: Track['kind'] = 'robot', label?: string): Track {
   const pick = (a: number[]) => a.filter((_, i) => i % 2 === 0).map(r3);
@@ -218,19 +258,19 @@ const TOUR = {
   headingMode: 'hold',
   waypoints: [
     { x: 6.9, y: -3.0, tangentDegrees: 180 },
-    { x: 5.3, y: -1.6 },
+    { x: 5.4, y: -1.7 },
     { x: 3.65, y: -1.52 },
-    { x: 2.3, y: -2.3 },
-    { x: 1.2, y: -0.9, tangentDegrees: 90 },
+    { x: 2.0, y: -1.52 },
+    { x: 1.2, y: -0.4, tangentDegrees: 90 },
   ],
   rotationTargets: [
     { waypoint: 0, degrees: 180 },
-    { waypoint: 2, degrees: 180 },
+    { waypoint: 3, degrees: 180 },
     { waypoint: 4, degrees: 90 },
   ],
   events: [
     { name: 'intakeDown', atWaypoint: 1.5 },
-    { name: 'spinUp', atWaypoint: 3.2 },
+    { name: 'spinUp', atWaypoint: 3.3 },
     { name: 'shoot', atWaypoint: 4 },
   ],
   maxMetersPerSecond: 4,
@@ -240,7 +280,7 @@ const TOUR_VIEW: Scene['view'] = [0.2, -3.8, 8.45, 0.95];
 
 function follow(withEvents: boolean, withChart: boolean): Scene {
   const path = build(TOUR);
-  const trace = drive(path);
+  const trace = driveOnField('follow', path);
   return {
     view: TOUR_VIEW,
     robot: BUMPERS,
@@ -270,7 +310,7 @@ function follow(withEvents: boolean, withChart: boolean): Scene {
 function limits(): Scene {
   const variants = [3, 6, 12].map((a): Variant => {
     const path = build({ ...TOUR, events: [], maxMetersPerSecondSquared: a });
-    const trace = drive(path);
+    const trace = driveOnField(`limits ${a}`, path);
     return {
       label: `${a} m/s²`,
       seconds: traceSeconds(trace),
@@ -303,7 +343,7 @@ function alliances(): Scene {
     field: FIELD,
     speedMax: 4,
     variants: frames.map(([label, frame]) => {
-      const trace = drive(path, frame);
+      const trace = driveOnField(`alliances ${frame}`, path, frame);
       return {
         label,
         seconds: traceSeconds(trace),
@@ -323,7 +363,7 @@ function chain(): Scene {
     headingMode: 'hold',
     waypoints: [
       { x: 6.9, y: -3.0, tangentDegrees: 180 },
-      { x: 5.3, y: -1.6 },
+      { x: 5.4, y: -1.7 },
       { x: 3.65, y: -1.52, tangentDegrees: 180 },
     ],
     rotationTargets: [{ waypoint: 0, degrees: 180 }],
@@ -334,11 +374,12 @@ function chain(): Scene {
     headingMode: 'hold',
     waypoints: [
       { x: 3.65, y: -1.52, tangentDegrees: 180 },
-      { x: 2.3, y: -2.3 },
-      { x: 1.2, y: -0.9, tangentDegrees: 90 },
+      { x: 2.0, y: -1.52 },
+      { x: 1.2, y: -0.4, tangentDegrees: 90 },
     ],
     rotationTargets: [
       { waypoint: 0, degrees: 180 },
+      { waypoint: 1, degrees: 180 },
       { waypoint: 2, degrees: 90 },
     ],
     maxMetersPerSecond: 4,
@@ -347,8 +388,8 @@ function chain(): Scene {
   const make = (label: string, handOver: number): Variant => {
     const a = build({ ...first, endMetersPerSecond: handOver });
     const b = build({ ...second, startMetersPerSecond: handOver });
-    const ta = drive(a);
-    const tb = drive(b);
+    const ta = driveOnField(`chain ${label}, first`, a);
+    const tb = driveOnField(`chain ${label}, second`, b);
     // the first path's run up to its finish, then the second's from its start
     const cut = ta.finishLoop >= 0 ? ta.finishLoop + 1 : ta.t.length;
     const joined: FollowTrace = {
@@ -381,11 +422,13 @@ function chain(): Scene {
   return { view: TOUR_VIEW, robot: BUMPERS, field: FIELD, speedMax: 4, variants: [make('Stop between', 0), make('Rolling end', 2)] };
 }
 
+const SHOVE: Shove = { atSeconds: 1.1, dvx: 0.4, dvy: -2.2 };
+
 /** A shove partway along: the follower steers back onto the path where it is. */
 function shove(): Scene {
   const path = build({ ...TOUR, events: [] });
-  const clean = drive(path);
-  const hit = drive(path, 'BLUE', { atSeconds: 1.1, dvx: 0.4, dvy: -2.2 });
+  const clean = driveOnField('shove, clean', path);
+  const hit = driveOnField('shove', path, 'BLUE', SHOVE);
   return {
     view: TOUR_VIEW,
     robot: BUMPERS,
@@ -429,7 +472,7 @@ function pathfind(): Scene {
     const goal = { xMeters: to[0], yMeters: to[1], headingRadians: deg(to[2]) };
     const plan = finder.plan(start, { vx: 0, vy: 0, omega: 0 }, goal);
     if (plan.path === null) throw new Error(`docs scene "${label}": ${plan.failure}`);
-    const trace = drive(plan.path);
+    const trace = driveOnField(`pathfind ${label}`, plan.path);
     return {
       label,
       seconds: 3.2 + traceSeconds(trace),

@@ -7,7 +7,7 @@ sidebar:
 
 `frc.team5712.path.follow.TagFilter` works out where one AprilTag really is from the camera's sightings of it, and turns that into a goal pose, for aligning on a field element that is not quite where the field map says.
 
-Robot code uses [`TagGoal`](/reference/wpilib/taggoal/), which wraps a `TagFilter`, holds the tag-to-goal offset and takes WPILib's `Pose2d` and `Transform2d`. Use `TagFilter` directly only outside WPILib, for example in a simulator. The guide is [Tag alignment](/guides/tag-alignment/).
+Robot code uses [`TagGoal`](/reference/wpilib/taggoal/), which wraps a `TagFilter`, holds the tag-to-goal offset and takes WPILib's `Pose2d` and `Transform2d`. Use `TagFilter` directly only outside WPILib, for example in a simulator. The guide is [Goals from a camera](/guides/moving-goals/#align-on-a-tag).
 
 ## Example
 

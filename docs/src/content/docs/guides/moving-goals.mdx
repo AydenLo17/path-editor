@@ -1,35 +1,64 @@
 ---
-title: Moving goals
-description: Let the end of a path follow a target seen by a camera, and hold the finish until it is trusted.
+title: Goals from a camera
+description: Let the end of a drive follow what a camera sees, and stop on a spot measured from an AprilTag.
 sidebar:
   order: 6
 ---
 import Scene from '../../../components/Scene.astro';
 
+A **moving goal** ties the end of a drive to a pose your code supplies each loop. When that pose moves, the
+library re-plans to it.
 
-A **moving goal** ties the end of a path to a pose your code supplies each loop. When that pose moves, the
-library re-plans the rest of the path to it.
-
-<Scene name="tag" caption="A drawn path whose end is bound to a goal 1 m out from a tag that is not where the map put it. The faint robot is the same path with no goal bound. Run by the Java library on a simulated drivetrain." />
+<Scene name="tag" caption="The faint tag is where the field map puts it. The robot sets off for the map's spot, then switches to the spot measured from the real tag and stops square to it. The gap is far larger than a real field is off, so that it shows. Run by the Java library on a simulated drivetrain." />
 
 ## Bind a goal
 
 ```java
-// A drawn path whose end follows vision
-Command score = otf.follow(drive, Paths.TO_SCORE)
+// The supplier returns the goal now, in the real field frame (not flipped on red),
+// or Optional.empty() to keep the last one.
+Command score = otf.follow(drive, Paths.TO_SCORE)        // a drawn path
     .withMovingGoal(() -> vision.scoringPoseIfSeen());
 
-// An on-the-fly path whose end follows vision
-Command grab = otf.to(drive, guess)
+Command grab = otf.to(drive, guess)                      // or an on-the-fly drive
     .withMovingGoal(() -> vision.pieceIfSeen());
 ```
 
-The supplier returns an `Optional<Pose2d>`.
+## Align on a tag
 
-- **A pose** is the goal now, in the **real field frame**. It is not flipped on red.
-- **Empty** means no new estimate. The library keeps the last goal.
+A field element can be a few centimeters from where the field map says. `TagGoal` measures the stopping spot from
+the tag the camera sees, and filters the sightings for you.
 
-## Smooth a raw camera goal
+```java
+// 1. Where to stop, in the tag's own frame: +X out of its face, +Y to its left.
+//    45 cm out, facing the tag.
+TagGoal reefTag = new TagGoal(new Transform2d(0.45, 0.0, Rotation2d.PI));
+
+// 2. Every camera frame that shows the tag. Returns false if it skipped the sighting.
+//    tagInRobot: the tag as the camera saw it, in the robot's frame, corrections applied.
+//    odometryAtCapture: the wheel-only pose when the picture was taken.
+reefTag.add(tagInRobot, odometryAtCapture, now);
+
+// 3. The command: set off for the map's spot, then follow the measured one.
+Command align = otf.toTarget(drive, () -> mapGoal)
+    .withMovingGoal(() -> reefTag.fieldGoal(drive.getOdometryPose(), drive.getPose()))  // empty until locked
+    .finishWhen(() -> reefTag.hasLock())                                                // not done on the map's guess
+    .withTolerance(0.02, Rotation2d.fromDegrees(1));
+```
+
+:::caution
+`odometryAtCapture` is the **wheel-only** pose, the one vision never corrects, at the time of the photo. Your
+drivetrain has to keep a short history of it. See
+[What your drivetrain provides](/start/drivetrain/#optional-extras).
+:::
+
+:::caution
+A command with `finishWhen` never finishes if the condition never comes true. Give it a timeout.
+:::
+
+## Smooth a raw goal
+
+Use this only for a goal that comes straight from a camera with no filter of its own. A `TagGoal` is already
+filtered.
 
 ```java
 // Averages the estimates over 0.5 s, so the robot does not chase camera jitter
@@ -37,48 +66,25 @@ Command grab = otf.to(drive, guess)
     .withMovingGoal(() -> vision.pieceIfSeen(), 0.5);
 ```
 
-| Form | Use it for |
-| --- | --- |
-| `withMovingGoal(supplier, 0.5)` | A goal that arrives raw from a camera. The estimates are averaged over that many seconds. |
-| `withMovingGoal(supplier)` | A goal that is already filtered, such as a [TagGoal](/guides/tag-alignment/). It is followed as given. |
-
-:::note
-The average trails a moving goal by about its speed times the smoothing time: half a meter at 0.5 s and 1 m/s.
-A rolling target has not been tested.
-:::
-
-## Hold the finish
-
-```java
-Command align = otf.toTarget(drive, () -> mapGoal)
-    .withMovingGoal(() -> tagGoal.fieldGoal(drive.getOdometryPose(), drive.getPose()))
-    .finishWhen(() -> tagGoal.hasLock());   // drive to the goal and hold there until this is true
-```
-
-:::caution
-A command with `finishWhen` never finishes if the condition never comes true. Give it a timeout in the
-autonomous.
-:::
-
 ## When it re-plans
 
 | When | What happens |
 | --- | --- |
-| The goal moves more than 2 cm or 2° | The rest of the path is planned again: one smooth piece from where the robot is on the path to the goal, ending at the path's end speed. |
+| The goal moves more than 2 cm or 2° | The rest of the path is planned again, as one smooth piece to the goal. |
 | The last 30 cm | The follower drives straight at the latest goal. |
-| On an on-the-fly path, the goal moves more than 10 cm from where the path was planned to | The whole route is planned again, round the obstacles, at most every 0.2 s. |
+| On an on-the-fly drive, the goal moves more than 10 cm | The whole route is planned again, round the obstacles, at most every 0.2 s. |
 
 ## Good to know
 
-- **A drawn path's re-planned piece knows nothing about obstacles.** Use an on-the-fly path for a goal that might
+- **Call `reefTag.reset()`** when a new approach starts, so an old estimate is not reused.
+- **`hasLock()`** is true once three sightings agree. One that disagrees is skipped.
+- **A drawn path's re-planned piece knows nothing about obstacles.** Use an on-the-fly drive for a goal that might
   move round one.
-- **A raw goal jitters.** On the bench, a tag alignment with 2 cm of noise never settled.
-- **A stray estimate is ignored.** With averaging on, one more than 25 cm or 20° from the average counts as a new
-  goal only once three in a row agree.
+- **Your code keeps the camera.** It reads it, picks the tag, and rejects a frame that is too old or ambiguous.
+- **The filter's noise numbers came from one robot's cameras.** Watch a still tag in a log before trusting 2 cm.
 
 ## More
 
-- [Tag alignment](/guides/tag-alignment/): these put together for an AprilTag.
-- [Moving goals](/concepts/moving-goals/): the re-plan and the average inside the follower.
-- [PathfindCommand](/reference/wpilib/pathfindcommand/) and
+- [Moving goals](/concepts/moving-goals/) and [The tag filter](/concepts/tag-filter/): what happens inside.
+- [TagGoal](/reference/wpilib/taggoal/), [PathfindCommand](/reference/wpilib/pathfindcommand/) and
   [FollowPathCommand](/reference/wpilib/followpathcommand/).

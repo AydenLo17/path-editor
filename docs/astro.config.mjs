@@ -33,6 +33,12 @@ export default defineConfig({
   site,
   base,
   trailingSlash: 'always',
+  // Pages that were folded into others: their old addresses still land somewhere.
+  redirects: {
+    '/start/overview/': `${base.replace(/\/$/, '')}/`,
+    '/concepts/overview/': `${base.replace(/\/$/, '')}/`,
+    '/guides/tag-alignment/': `${base.replace(/\/$/, '')}/guides/moving-goals/`,
+  },
   markdown: { processor: unified({ remarkPlugins: [withBase] }) },
   integrations: [
     starlight({
@@ -95,14 +101,23 @@ export default defineConfig({
       // to scroll past the teleop pages, and the other way round. The pages' addresses do not follow the
       // groups (guides/ and concepts/ stay as they are), so regrouping never breaks a link.
       sidebar: [
-        group('Start here', 'start'),
+        {
+          label: 'Start here',
+          items: [
+            { label: 'Home', slug: 'index' },
+            'start/install',
+            'start/project-files',
+            'start/drivetrain',
+            'start/first-path',
+          ],
+        },
         {
           label: 'Autonomous paths',
           items: ['guides/follow-a-path', 'guides/events', 'guides/chaining-paths', 'guides/alliances'],
         },
         {
           label: 'Driving to a spot',
-          items: ['guides/drive-to-pose', 'guides/pathfinding', 'guides/moving-goals', 'guides/tag-alignment'],
+          items: ['guides/drive-to-pose', 'guides/pathfinding', 'guides/moving-goals'],
         },
         {
           label: 'Teleop',
@@ -115,7 +130,6 @@ export default defineConfig({
         {
           label: 'How it works',
           items: [
-            'concepts/overview',
             {
               label: 'Planning a path',
               collapsed: true,

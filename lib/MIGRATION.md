@@ -1,3 +1,43 @@
+# Moved out to robot code (2026-11-28, published as 2027.0.0-alpha-5)
+
+The tag filter, the game-piece filter, the piece assist and the rail are no longer in the library. They are
+numbers a team tunes over a season and wants to log and replay, and a vendordep has to be published again to
+change one. They now live in Precision-Drive's own source, with the same maths and the same defaults, and the
+library's tests for them went with them. The published vendordeps up to 2027.0.0-alpha-4 still have them;
+alpha-5 does not. Robot code that moved first builds against either.
+
+| Was in the library | Now in Precision-Drive |
+|---|---|
+| `frc.team5712.path.follow.TagFilter`, `frc.team5712.myelin.TagGoal` | `frc.robot.subsystems.vision.TagFilter` (one class, in WPILib types) |
+| `frc.team5712.path.follow.PieceFilter`, `frc.team5712.myelin.PieceMap` | `frc.robot.subsystems.vision.PieceFilter` (one class, in WPILib types) |
+| `frc.team5712.path.follow.PieceAssist` | `frc.robot.assist.PieceAssist` |
+| `frc.team5712.path.follow.RailLaw`, `RailFollower` | `frc.robot.assist.RailLaw`, `RailFollower` |
+| `frc.team5712.path.follow.Rail` (the line, in doubles) | folded into `frc.robot.assist.Rail` |
+| `frc.team5712.myelin.Rail` | `frc.robot.assist.Rail` |
+| `DriverAssist.driveOnRail`, `driveTowardPiece`, `chosenPiece`, `wanted` | `frc.robot.assist.AssistDrive` (`drivetrain.assistDrive()`), which also does plain `drive` |
+| `tools/DocScenes` (wrote `docs/src/data/assists.json`) | removed; the checked-in `assists.json` is the last one it wrote |
+
+What stays: `DriverAssist.drive(sticks)` (plain teleop through the limiter), and `OutputLimiter`, `StoppingLaw`,
+`WheelForces` and `FollowerConfig`, which the moved code is built on. The rail's heading deadband was the
+follower's package-private `HEADING_DEADBAND_RADIANS` (0.3°); the robot's `RailLaw` has its own constant.
+
+The docs site has a page for each under "In your robot code". Not done yet: the sections below and
+`lib/README.md`'s "Rails and the intake assist" and `TagGoal` notes still describe them as part of the library.
+
+## Settings in one place, and telemetry for robot code (2026-11-28, published as 2027.0.0-alpha-5)
+
+| Was | Now |
+|---|---|
+| `myelin.withSettings(s -> s.easeInPerSecond(8))` as the only way to set the follower | the `"follower"` section of `deploy/paths/robot.json`, by `FollowerConfig`'s names: `"follower": { "easeInPerSecond": 8 }`. The robot reads it at boot and the editor's preview reads the same section. `withSettings` still overrides in code, where the editor cannot see it |
+| `PathFollower.SETTLED_METERS_PER_SECOND`, `DEBOUNCE_SECONDS`, `TERMINAL_RADIUS_METERS`, `GOAL_MOVE_METERS`, `GOAL_MOVE_RADIANS` (constants) | `FollowerConfig.settledMetersPerSecond`, `settleSeconds`, `finishRadiusMeters`, `goalMoveMeters`, `goalMoveRadians`, with the same defaults |
+| `OnTheFly.DEFAULT_REPLAN_METERS`, `REPLAN_COOLDOWN_SECONDS`, `GOAL_REPLAN_METERS`, `GOAL_REPLAN_COOLDOWN_SECONDS` (constants) | `FollowerConfig.replanMeters`, `replanCooldownSeconds`, `goalReplanMeters`, `goalReplanCooldownSeconds`, with the same defaults |
+| `new FollowerConfig(robot, ...8 numbers)` | 17 numbers: use `FollowerConfig.builder(robot)` or `toBuilder()` instead of the constructor |
+| (new) | `FollowerConfig.fromRobotFile(robot, file)`, `PathLibrary.followerSettings()` |
+| (new) | `myelin.withStatusListener(status -> ...)` and `PathStatus`: every loop of a running path, for robot code that logs its own way (AdvantageKit outputs). The library still publishes `/Telemetry/Path/<name>/`, which the editor's live view reads |
+
+A key in the `"follower"` section that is not a setting, or not a number, fails at boot. The editor edits the
+section on its Settings, Follower page and writes only the settings that are set.
+
 # Migrating to the smaller API (2026-11-28)
 
 Every public name that was renamed or removed, old to new. For the docs site and for Precision-Drive. Nothing
@@ -5,7 +45,7 @@ about how the robot drives changed: the path maths, the follower's laws, the rai
 teleop limiter give the same numbers (the tests check the driver assist against the maths bit for bit).
 
 The published vendordep (2027.0.0-alpha-2) still has the old API. This one has not been published.
-`lib/PRECISION-DRIVE.md` and `lib/precision-drive.patch` are the change Precision-Drive needs.
+Precision-Drive has since been moved to it (its `library-drive` branch).
 
 ## The package
 
@@ -114,7 +154,7 @@ Things to know:
 
 - A test that called `RailDrive` or `DriveLimiter` like a function (pose and `dt` in, velocity out) now needs a
   fake robot: `Myelin.load(dir, null, () -> pose, () -> velocity, v -> sent = v).withClock(() -> time)`, then
-  `myelin.driverAssist()`. `lib/precision-drive.patch` does this in Precision-Drive's `TestRobot`.
+  `myelin.driverAssist()`. Precision-Drive's `TestRobot` does this.
 - Each call now **sends** the command (velocity, and wheel forces if `withWheelForces` is set) and returns the
   velocity it sent, for logging. Robot code no longer works out `dt`, fetches the forces or calls the drivetrain.
 - `maxSpeed` is gone from the piece assist: it was never used.

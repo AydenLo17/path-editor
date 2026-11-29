@@ -8,6 +8,7 @@
 import {
   eventMeters,
   followerConfig,
+  type FollowerOptions,
   LOOP_SECONDS,
   Path,
   responseDelaySeconds,
@@ -24,6 +25,8 @@ export interface SimInput {
   readonly spec: PathSpec;
   readonly robot: RobotConfig;
   readonly drive: DriveSettings;
+  /** robot.json's "follower" section (the settings that differ from the defaults), so the preview follows as the robot will. */
+  readonly follower?: FollowerOptions;
   /** A hit during the run, field frame (blue), or null. */
   readonly shove: Shove | null;
 }
@@ -99,7 +102,9 @@ export function simulate(input: SimInput): SimResult {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
   const drive = input.drive;
-  const config = followerConfig(input.robot, { latencySeconds: responseDelaySeconds(drive) });
+  // The robot file's settings, as the robot reads them. With no latency set there, the follower is given the
+  // simulated drivetrain's own delay: a follower tuned to the drivetrain it is on.
+  const config = followerConfig(input.robot, { latencySeconds: responseDelaySeconds(drive), ...input.follower });
   const planSeconds = path.totalTimeSeconds;
   const trace = runFollowerSim(path, config, drive, "BLUE", input.shove, AFTER_SECONDS, planSeconds + OVERRUN_SECONDS);
 

@@ -7,7 +7,7 @@ sidebar:
 
 `frc.team5712.path.follow.OutputLimiter` is the one limit every velocity command goes through: given a wanted velocity, it returns the closest velocity the robot can reach in one loop from the last one commanded.
 
-[`PathFollower`](/reference/follow/pathfollower/) and [`RailFollower`](/reference/follow/railfollower/) each own one. Robot code meets it in teleop through [`DriverAssist`](/reference/myelin/driverassist/), and the guide is [The teleop limiter](/guides/teleop-limiter/).
+[`PathFollower`](/reference/follow/pathfollower/) owns one, and so does a robot's own [rail](/robot/rails/). Robot code meets it in teleop through [`DriverAssist`](/reference/myelin/driverassist/), and the guide is [The teleop limiter](/guides/teleop-limiter/).
 
 ## Example
 

@@ -26,7 +26,7 @@ Without a path, the feed-forward comes from somewhere else.
 | Mode | Feed-forward |
 | --- | --- |
 | Plain teleop | The limiter's own step, `OutputLimiter.acceleration()` |
-| Across the [rail](/concepts/rail-law/) | The law's own braking only |
+| Across the [rail](/robot/rails/) | The law's own braking only |
 | Along the rail | The limiter's step along the rail |
 
 In simulation, sending these forces next to the velocity took a quarter to a third off the wheel slip at the same

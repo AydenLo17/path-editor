@@ -7,7 +7,7 @@ sidebar:
 
 `frc.team5712.path.follow.StoppingLaw` is the rule the library uses to arrive at a goal and stop on it: the smallest of a top speed, the speed that can still stop in the distance left after a reaction-time margin, and an ease-in line.
 
-Robot code does not usually call it. [`PathFollower`](/reference/follow/pathfollower/) and [`RailLaw`](/reference/follow/raillaw/) use it, and you set its inputs through [`FollowerConfig`](/reference/follow/followerconfig/). See [Tuning](/guides/tuning/) and [Drive to a pose](/guides/drive-to-pose/).
+Robot code does not usually call it. [`PathFollower`](/reference/follow/pathfollower/) uses it, and so does a robot's own [rail](/robot/rails/), and you set its inputs through [`FollowerConfig`](/reference/follow/followerconfig/). See [Tuning](/guides/tuning/) and [Drive to a pose](/guides/drive-to-pose/).
 
 ## Example
 

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { wrap } from "../src/angles.ts";
 import type { FieldFrame } from "../src/frame.ts";
-import { PHASES, followerConfig, type FollowerConfig } from "../src/follow.ts";
+import { PHASES, followerConfig, followerOptionsFromRobotFile, type FollowerConfig } from "../src/follow.ts";
 import type { JsonValue } from "../src/json.ts";
 import { javaHypot } from "../src/jmath.ts";
 import { Path } from "../src/path.ts";
@@ -86,5 +86,29 @@ describe("javaHypot", () => {
     expect(javaHypot(Infinity, Number.NaN)).toBe(Infinity);
     expect(Number.isNaN(javaHypot(Number.NaN, 1))).toBe(true);
     expect(javaHypot(3, 4)).toBe(5);
+  });
+});
+
+// The follower's settings come from robot.json's "follower" section on the robot (FollowerConfig.fromRobotFile);
+// the editor's preview reads the same section, so the two follow with the same numbers.
+describe("the follower's settings from robot.json", () => {
+  it("is the defaults with no section", () => {
+    expect(followerOptionsFromRobotFile(undefined)).toEqual({});
+  });
+
+  it("sets only what the section names, by FollowerConfig's names", () => {
+    const options = followerOptionsFromRobotFile({ easeInPerSecond: 8, settleSeconds: 0.2 });
+    const cfg = followerConfig(robotFromJson({}), options);
+    expect(cfg.easeInPerSecond).toBe(8);
+    expect(cfg.settleSeconds).toBe(0.2);
+    expect(cfg.finishRadiusMeters).toBe(0.3);
+    expect(cfg.settledMetersPerSecond).toBe(0.05);
+    expect(cfg.replanMeters).toBe(0.2);
+  });
+
+  it("refuses a mistyped setting, as the robot does", () => {
+    expect(() => followerOptionsFromRobotFile({ easeIn: 8 })).toThrow(/easeIn/);
+    expect(() => followerOptionsFromRobotFile({ easeInPerSecond: "8" })).toThrow();
+    expect(() => followerOptionsFromRobotFile([1])).toThrow();
   });
 });

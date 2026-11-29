@@ -43,7 +43,7 @@ speed = min( v_max ,  sqrt(2·a·(d − v·τ)) ,  k·d )
 
 | Method | Used for |
 | --- | --- |
-| The full law | The last 0.3 m of every path that stops, and across a [rail](/concepts/rail-law/) |
+| The full law | The last 0.3 m of every path that stops, and across a [rail](/robot/rails/) |
 | `StoppingLaw.spin` | Heading. The error in radians replaces `d`, and the result has the sign of the error. |
 | `StoppingLaw.brake` | A ceiling on the plan's speed along the whole path, with `d` the distance left |
 | `StoppingLaw.slowing` | The deceleration being asked for, for the [feed-forward](/concepts/feed-forward/) |

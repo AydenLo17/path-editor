@@ -12,7 +12,7 @@ export type Page = "editor" | "telemetry" | "bench" | "settings";
 export type InspectorTab = "path" | "heading" | "events" | "zones" | "points" | "optimise";
 export const INSPECTOR_TABS: readonly InspectorTab[] = ["path", "heading", "events", "zones", "points", "optimise"];
 
-export type SettingsTab = "robot" | "defaults" | "field" | "project" | "sim" | "editor";
+export type SettingsTab = "robot" | "follower" | "defaults" | "field" | "project" | "sim" | "editor";
 
 export interface UiState {
   readonly page: Page;

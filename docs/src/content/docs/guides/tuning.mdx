@@ -36,7 +36,7 @@ Grip and the center of mass height decide the traction limit. [Traction](/concep
 
 ## Change the follower's settings
 
-`FollowerConfig` holds the eight settings a team may change.
+`FollowerConfig` holds the settings a team may change. These are the ones to start with; [the reference](/reference/follow/followerconfig/) lists all seventeen.
 
 | Setting | Default | Unit | What it is |
 | --- | --- | --- | --- |
@@ -49,10 +49,21 @@ Grip and the center of mass height decide the traction limit. [Traction](/concep
 | `positionToleranceMeters` | 0.02 | m | How close counts as finished |
 | `headingToleranceRadians` | 1° | rad | How well turned counts as finished |
 
+Set them in the `"follower"` section of `deploy/paths/robot.json`. The robot reads it at boot, and the editor's
+simulated preview reads the same section, so the editor shows the robot you tuned.
+
+```json
+"follower": { "latencySeconds": 0.06, "easeInPerSecond": 8 }
+```
+
+The editor edits this section on its **Settings, Follower** page: a blank field there is the default and is left
+out of the file. If you edit the file by hand instead, a key that is not a setting stops the robot code at boot,
+so a typing mistake is found at once.
+
 ```java
-// Starts from the settings in use and changes what you name.
-// It applies to every command built after this line, so call it before you build commands.
-myelin.withSettings(s -> s.latencySeconds(0.06).easeInPerSecond(8));
+// Code can still change a setting on top of the file. The editor cannot see a change made here,
+// so its preview will not match. It applies to every command built after this line.
+myelin.withSettings(s -> s.latencySeconds(0.06));
 
 myelin.settings();   // the settings in use, as a FollowerConfig
 myelin.robot();      // the robot file's numbers, as a RobotConfig
@@ -89,8 +100,10 @@ Change one thing, run the same path, and compare the plots in [Telemetry](/guide
   floor's real value, or lower `tractionShare`.
 - **Grip matters this much, on the bench:** on a floor with a grip of 0.91 under a plan made for 1.5, wheel
   odometry alone ended 31 cm off. Told the floor's real grip, 10.6 cm.
-- **Everything else is a named constant, not a setting:** the 0.5 m search window, the 30 cm finish hand-over,
-  the 5 cm/s settle speed and its 0.1 s hold.
+- **The finish is tunable too:** the 30 cm finish hand-over (`finishRadiusMeters`), the 5 cm/s settle speed
+  (`settledMetersPerSecond`) and its 0.1 s hold (`settleSeconds`).
+- **What is left as a named constant is not for tuning:** the 0.5 m search window and deadbands of a few
+  millimeters.
 
 ## More
 

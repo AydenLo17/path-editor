@@ -41,7 +41,7 @@ import java.util.function.Supplier;
  *   <li><b>Across the path:</b> P on the cross-track error, pushing along the normal.
  *   <li><b>Heading:</b> {@code v·dθ/ds} at {@code s⁺} as feed-forward, plus P on the planned heading
  *       at {@code s}.
- *   <li><b>Near the end</b> (less than {@code TERMINAL_RADIUS_METERS} to go), the reference becomes the
+ *   <li><b>Near the end</b> (less than {@code finishRadiusMeters} to go), the reference becomes the
  *       goal pose and DriveToPose's law drives straight to it. Both laws brake on the same distance
  *       with the same deceleration, so the hand-over has no seam.
  *   <li><b>Limiter:</b> every output goes through one {@link OutputLimiter} that shares the grip
@@ -72,18 +72,15 @@ public final class PathFollower {
   /** Progress is searched for within this of the last; further off than this (a shove), on the whole path too. */
   static final double WINDOW_METERS = 0.5;
 
-  /** The DriveToPose finish takes over this far from the end ... */
-  static final double TERMINAL_RADIUS_METERS = 0.3;
-  /** ... once the plan has no more than this left to turn (a short hop with a big turn follows its plan longer). */
+  /**
+   * The DriveToPose finish takes over ({@link FollowerConfig#finishRadiusMeters} from the end) once the plan has
+   * no more than this left to turn (a short hop with a big turn follows its plan longer).
+   */
   static final double TERMINAL_TURN_RADIANS = Math.toRadians(2.0);
 
   /** The finish asks for no speed this close to the goal, and no spin this close to its heading. */
   static final double STOP_DEADBAND_METERS = 0.003;
   static final double HEADING_DEADBAND_RADIANS = Math.toRadians(0.3);
-
-  /** Finished: within the tolerances, measured slower than this, for this long. */
-  static final double SETTLED_METERS_PER_SECOND = 0.05;
-  static final double DEBOUNCE_SECONDS = 0.1;
 
   /** Progress faster than this (m/s) is a jump (a shove, a re-projection), not motion. */
   private static final double MAX_PROGRESS_RATE = 8.0;
@@ -369,13 +366,13 @@ public final class PathFollower {
   // ------------------------------------------------------------------------------ the three laws
 
   /**
-   * The DriveToPose finish takes over once the robot is within {@link #TERMINAL_RADIUS_METERS} of a stopping end
+   * The DriveToPose finish takes over once the robot is within {@link FollowerConfig#finishRadiusMeters} of a stopping end
    * and the plan has no more than {@link #TERMINAL_TURN_RADIANS} left to turn, and not while the path still has
    * to double back.
    */
   private boolean readyToFinish(double remaining) {
     double turnLeft = active.sample(active.lengthMeters()).headingRadians() - active.heading().sample(s).radians();
-    return !rollingEnd && remaining < TERMINAL_RADIUS_METERS && Math.abs(Angles.wrap(turnLeft)) <= TERMINAL_TURN_RADIANS
+    return !rollingEnd && remaining < cfg.finishRadiusMeters() && Math.abs(Angles.wrap(turnLeft)) <= TERMINAL_TURN_RADIANS
         && Double.isNaN(active.geometry().nextCusp(s));
   }
 
@@ -616,13 +613,13 @@ public final class PathFollower {
     double yaw = Math.abs(Angles.wrap(goal.headingRadians() - pose.headingRadians()));
     double speed = Math.hypot(vel.vxMetersPerSecond(), vel.vyMetersPerSecond());
     boolean ok = d < cfg.positionToleranceMeters() && yaw < cfg.headingToleranceRadians()
-        && speed < SETTLED_METERS_PER_SECOND;
+        && speed < cfg.settledMetersPerSecond();
     if (!ok) {
       settledSince = Double.NaN;
     } else if (Double.isNaN(settledSince)) {
       settledSince = t;
     }
-    if (ok && t - settledSince >= DEBOUNCE_SECONDS - 1e-9 && (finishGate == null || finishGate.getAsBoolean())) {
+    if (ok && t - settledSince >= cfg.settleSeconds() - 1e-9 && (finishGate == null || finishGate.getAsBoolean())) {
       finish();
     }
   }
@@ -649,10 +646,6 @@ public final class PathFollower {
 
   // ------------------------------------------------------------------------------ moving goal
 
-  /** A bound goal that moves this far, or turns this far, re-plans the rest of the path. */
-  private static final double GOAL_MOVE_METERS = 0.02;
-  private static final double GOAL_MOVE_RADIANS = Math.toRadians(2.0);
-
   /** Closer than this past the finish's radius, a moved goal is left to the DriveToPose finish. */
   private static final double MIN_TAIL_METERS = 0.15;
 
@@ -672,12 +665,12 @@ public final class PathFollower {
     Pose g = seenGoal;
     double moved = Math.hypot(g.xMeters() - goal.xMeters(), g.yMeters() - goal.yMeters());
     double turned = Math.abs(Angles.wrap(g.headingRadians() - goal.headingRadians()));
-    if (moved < GOAL_MOVE_METERS && turned < GOAL_MOVE_RADIANS) {
+    if (moved < cfg.goalMoveMeters() && turned < cfg.goalMoveRadians()) {
       return;
     }
     goal = g;
     if (phase == Phase.TRACKING && Math.hypot(g.xMeters() - pose.xMeters(), g.yMeters() - pose.yMeters())
-        > TERMINAL_RADIUS_METERS + MIN_TAIL_METERS) {
+        > cfg.finishRadiusMeters() + MIN_TAIL_METERS) {
       rebuildTail();
     }
   }

@@ -72,17 +72,19 @@ public and cannot be changed from robot code.
 | `headingToleranceRadians` | 1° in radians | Finished: this well turned. |
 | `NOMINAL_LOOP_SECONDS` | 0.02 s | The loop time assumed when two steps share a timestamp, and the smallest read-ahead. |
 | `WINDOW_METERS` | 0.5 m | The search window for progress, and the shove threshold. |
-| `TERMINAL_RADIUS_METERS` | 0.3 m | `driveToGoal` takes over this far from a stopping end. |
+| `finishRadiusMeters` | 0.3 m | `driveToGoal` takes over this far from a stopping end. |
 | `TERMINAL_TURN_RADIANS` | 2° | It waits until the plan has no more than this left to turn. |
 | `STOP_DEADBAND_METERS` | 0.003 m | The finish asks for no speed this close to the goal. |
 | `HEADING_DEADBAND_RADIANS` | 0.3° | The finish asks for no spin this close to the goal heading. |
-| `SETTLED_METERS_PER_SECOND` | 0.05 m/s | Finished only when measured slower than this. |
-| `DEBOUNCE_SECONDS` | 0.1 s | The finish conditions must hold this long. |
+| `settledMetersPerSecond` | 0.05 m/s | Finished only when measured slower than this. |
+| `settleSeconds` | 0.1 s | The finish conditions must hold this long. |
 | `ROLLING_LEAD_SECONDS` | 0.3 s | After a rolling start the read-ahead grows over this time. |
 | `MAX_PROGRESS_RATE` | 8 m/s | Progress faster than this is treated as a jump, not motion, when timing events. |
 | `CUSP_EDGE_METERS` | 0.001 m | On a path that doubles back, progress stays this far from the turning point. |
-| `GOAL_MOVE_METERS`, `GOAL_MOVE_RADIANS` | 0.02 m, 2° | A bound goal that moves this far re-plans the rest of the path. |
+| `goalMoveMeters`, `goalMoveRadians` | 0.02 m, 2° | A bound goal that moves this far re-plans the rest of the path. |
 | `MIN_TAIL_METERS` | 0.15 m | Within 0.3 m plus this of the goal, no re-plan: the finish handles it. |
+
+Names in lower case are [settings](/reference/follow/followerconfig/), set in the robot file's `"follower"` section. Names in capitals are constants in the code.
 
 The spin limits come from the robot file, or are 540°/s and 720°/s² when the file leaves them out. The plan is built to the same limits, so it never asks for a spin the limiter refuses.
 

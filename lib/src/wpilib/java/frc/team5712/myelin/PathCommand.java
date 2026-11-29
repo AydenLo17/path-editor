@@ -103,7 +103,7 @@ public final class PathCommand implements Command {
    * more than 2 cm or 2°, the rest of the path is planned again from the robot's progress to the goal, joining
    * smoothly, and in the last 0.3 m the robot drives straight to it. A planned path also plans again round the
    * obstacles once the goal has moved more than 10 cm; a drawn one doesn't know them. Give it a goal that is
-   * already filtered ({@link TagGoal}): a raw camera estimate has the robot chasing its noise.
+   * already filtered (the robot's own filter of its camera): a raw camera estimate has the robot chasing its noise.
    *
    * <p>On {@link Myelin#driveToThenFollow} this, {@link #finishWhen} and {@link #withTolerance} are about the
    * drawn path's end.
@@ -234,7 +234,7 @@ public final class PathCommand implements Command {
       Pose measuredPose = myelin.measuredPose();
       FieldSpeeds out = follower.step(myelin.clock.getAsDouble(), measuredPose, myelin.measuredVelocity());
       myelin.send(out, follower.commandedAcceleration(), measuredPose.headingRadians());
-      telemetry.log(follower);
+      telemetry.log(follower, myelin);
       for (String event : fired) {
         telemetry.event(event);
         Command c = myelin.library.eventCommand(event).orElse(null);
@@ -286,7 +286,7 @@ public final class PathCommand implements Command {
         FieldSpeeds out = run.step(myelin.clock.getAsDouble(), measuredPose, myelin.measuredVelocity());
         myelin.send(out, run.commandedAcceleration(), measuredPose.headingRadians());
         if (run.follower() != null) {
-          telemetry.log(run.follower());
+          telemetry.log(run.follower(), myelin);
         }
         if (run.isFinished()) {
           break;

@@ -37,7 +37,29 @@ export default defineConfig({
   redirects: {
     '/start/overview/': `${base.replace(/\/$/, '')}/`,
     '/concepts/overview/': `${base.replace(/\/$/, '')}/`,
-    '/guides/tag-alignment/': `${base.replace(/\/$/, '')}/guides/moving-goals/`,
+    // the tag filter, the piece filter, the piece assist and the rail moved into robot code (lib/MIGRATION.md)
+    ...Object.fromEntries(
+      Object.entries({
+        'guides/tag-alignment': 'tag-alignment',
+        'concepts/tag-filter': 'tag-alignment',
+        'reference/follow/tagfilter': 'tag-alignment',
+        'reference/myelin/taggoal': 'tag-alignment',
+        'reference/wpilib/taggoal': 'tag-alignment',
+        'reference/follow/piecefilter': 'piece-tracking',
+        'reference/myelin/piecemap': 'piece-tracking',
+        'reference/wpilib/piecemap': 'piece-tracking',
+        'guides/intake-assist': 'intake-assist',
+        'concepts/piece-assist': 'intake-assist',
+        'reference/follow/pieceassist': 'intake-assist',
+        'guides/rails': 'rails',
+        'concepts/rail-law': 'rails',
+        'reference/follow/rail': 'rails',
+        'reference/follow/raillaw': 'rails',
+        'reference/follow/railfollower': 'rails',
+        'reference/myelin/rail': 'rails',
+        'reference/wpilib/raildrive': 'rails',
+      }).map(([from, to]) => [`/${from}/`, `${base.replace(/\/$/, '')}/robot/${to}/`]),
+    ),
     // the robot-code package was renamed and shrunk (lib/MIGRATION.md)
     ...Object.fromEntries(
       Object.entries({
@@ -46,9 +68,6 @@ export default defineConfig({
         followpathcommand: 'pathcommand',
         pathfindcommand: 'pathcommand',
         drivelimiter: 'driverassist',
-        raildrive: 'driverassist',
-        taggoal: 'taggoal',
-        piecemap: 'piecemap',
         wheelforcedrive: 'wheelforcedrive',
         'name-ids': 'name-ids',
         pathtelemetry: 'myelin',
@@ -138,7 +157,11 @@ export default defineConfig({
         },
         {
           label: 'Teleop',
-          items: ['guides/teleop-limiter', 'guides/rails', 'guides/intake-assist'],
+          items: ['guides/teleop-limiter'],
+        },
+        {
+          label: 'In your robot code',
+          items: ['robot/tag-alignment', 'robot/piece-tracking', 'robot/intake-assist', 'robot/rails'],
         },
         {
           label: 'On the robot',
@@ -166,12 +189,7 @@ export default defineConfig({
             {
               label: 'Planning on the field',
               collapsed: true,
-              items: ['concepts/pathfinder', 'concepts/on-the-fly', 'concepts/footprints', 'concepts/moving-goals', 'concepts/tag-filter'],
-            },
-            {
-              label: 'Driver assists',
-              collapsed: true,
-              items: ['concepts/rail-law', 'concepts/piece-assist'],
+              items: ['concepts/pathfinder', 'concepts/on-the-fly', 'concepts/footprints', 'concepts/moving-goals'],
             },
           ],
         },

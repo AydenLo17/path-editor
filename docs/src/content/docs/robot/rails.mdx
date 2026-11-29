@@ -1,0 +1,180 @@
+---
+title: Rails
+description: Hold the robot to a line on the field while the driver drives along it. Robot code you own and tune.
+sidebar:
+  order: 4
+---
+import Scene from '../../../components/Scene.astro';
+
+Under a trench or along a platform edge there is no room to be off-line. A **rail** is a line the robot is held
+to while the driver holds a button. The stick moves it along the line, and letting go of the button is how the
+driver gets off it.
+
+This is **robot code, not part of the library**. How the robot gets onto the line and how much of the driver's
+input survives are matters of feel. The library supplies the stopping law and the limiter it is built from.
+
+<Scene name="rail" caption="The rail at four pull-in settings, and a push straight across the line. The faint robot is the driver alone. Simulated drivetrain, default numbers; none has been set with a driver." />
+
+:::caution
+Every number here is a default from the simulator. No driver has driven a rail on a real robot. Try it at low
+speed first, with the driver ready to let go of the button.
+:::
+
+## The approach
+
+Split the motion into two directions and give each a different job.
+
+1. **Across the rail is a position problem.** Get back onto the line and stop there. That is what the
+   library's [stopping law](/concepts/stopping-law/) does at the end of a path, so the rail uses it in one
+   dimension.
+2. **Along the rail is the driver's.** Take their stick velocity and keep only the part that points along the
+   line.
+3. **Grip is one budget.** While the robot is still sliding onto the line, braking across it has first claim on
+   traction and top speed. The driver gets what is left.
+
+What the driver feels:
+
+| Stick | On the rail |
+| --- | --- |
+| Along the line | Drives along it, as normal |
+| Straight across the line | Nothing. The robot does not leave the line. |
+| Toward the line, when off it | Counts in full. Steering at the rail gets there sooner. |
+| Away from the line, when off it | Ignored |
+| Released, when off it | The robot still settles onto the line, at 0.5 m/s |
+
+## The code
+
+In `frc.robot.assist`:
+
+| Class | Job |
+| --- | --- |
+| [`Rail`](https://github.com/Hemlock5712/Precision-Drive/blob/library-drive/src/main/java/frc/robot/assist/Rail.java) | The line: where it is, which way it runs, where it ends, a heading to hold, how hard it pulls. |
+| [`RailLaw`](https://github.com/Hemlock5712/Precision-Drive/blob/library-drive/src/main/java/frc/robot/assist/RailLaw.java) | The law: what velocity to want this loop. The numbers to tune are here. |
+| [`RailFollower`](https://github.com/Hemlock5712/Precision-Drive/blob/library-drive/src/main/java/frc/robot/assist/RailFollower.java) | The law, then the library's limiter, then the feed-forward. No robot in it, so it tests on its own. |
+| [`AssistDrive`](https://github.com/Hemlock5712/Precision-Drive/blob/library-drive/src/main/java/frc/robot/assist/AssistDrive.java) | The wiring: reads the pose and the clock, turns the rail for red, sends the result. |
+| [`DriveOnRail`](https://github.com/Hemlock5712/Precision-Drive/blob/library-drive/src/main/java/frc/robot/commands/DriveOnRail.java) | The command: reads the sticks and logs. |
+
+### Define a rail
+
+```java
+// Written for the blue alliance. Through (3.0, 1.2), running along the field's +X
+Rail rail = Rail.through(new Translation2d(3.0, 1.2), Rotation2d.ZERO)
+    .withHeading(Rotation2d.k180deg)          // also hold this heading
+    .withEnds(-1.5, 2.0)                      // stop 1.5 m before the point and 2 m after it
+    .withPullIn(DriveTuning.RAIL_PULL_IN);    // how hard it pulls the robot on
+```
+
+A rail is turned for red when the command starts. `asWritten()` turns that off. `Rail.between(from, to)` makes
+one from two spots: drive the robot to each end, read the poses, and paste them in.
+
+### How far off, and which way
+
+```java
+double along = offX * alongX + offY * alongY;         // how far along the rail the robot is
+double cross = -(offX * acrossX + offY * acrossY);    // signed meters back onto the rail
+```
+
+### Across: how fast may it pull?
+
+`pullIn` is a share of the driver's speed along the rail, so the robot slides on at a fixed angle,
+`atan(pullIn)`, and the driver chooses where it joins by when they press the button.
+
+```java
+pull = Math.max(SETTLE_METERS_PER_SECOND,
+    Math.max(rail.pullIn() * Math.abs(driverAlong), driverToward));
+```
+
+Three things can set the pull, and the largest wins: the share of the driver's speed, the driver's own push
+toward the line, and a floor so a released stick still settles.
+
+### Across: stop on the line
+
+```java
+double crossLaw = Math.min(crossTop, stopSpeed(Math.abs(cross), approaching, driveSpeed));
+```
+
+`stopSpeed` is the library's `StoppingLaw.speed`: the fastest speed that can still stop in the distance left,
+braking at `ACROSS_SHARE` of the traction limit.
+
+### Along: the driver's, gently, while still getting on
+
+```java
+if (Math.abs(cross) > STEER_BLEND_METERS || Math.abs(crossNow) > ACROSS_SETTLED_METERS_PER_SECOND) {
+  double step = alongAccel * dt;
+  alongSpeed = Math.max(alongNow - step, Math.min(alongNow + step, alongSpeed));
+}
+```
+
+Without this, a full reverse stick took all the grip while the robot still slid across, and it overshot the
+line by 4.6 cm in the simulator.
+
+### Use it
+
+```java
+AssistDrive assist = drivetrain.assistDrive();   // one per command, in its constructor
+
+assist.reset();                                  // when the command starts; reads the alliance
+
+// Every loop. This sends the command to the drivetrain and returns what it sent.
+assist.driveOnRail(rail, fromTheSticks, maxSpeed);
+```
+
+## The numbers
+
+`RAIL_PULL_IN` is in `DriveTuning`. The rest are constants at the top of `RailLaw`.
+
+Start with the pull-in. A robot 1.2 m off the line with the driver at 3 m/s along it, in the simulator:
+
+| `pullIn` | Travel turned | Time to the line | Joins after | Driver's speed kept |
+| --- | --- | --- | --- | --- |
+| none | 61° | 0.74 s | 1.9 m | 85 % |
+| 1.0 | 48° | 0.72 s | 2.1 m | 97 % |
+| 0.5 | 27° | 0.94 s | 2.8 m | 100 % |
+| 0.3 | 17° | 1.40 s | 4.2 m | 100 % |
+| 0.2 | 11° | 2.02 s | 6.1 m | 100 % |
+
+Too high and pressing the button yanks the robot sideways. Too low and it joins the rail too late to be useful.
+
+| Constant | Starts at | Raise it and | Lower it and |
+| --- | --- | --- | --- |
+| `ACROSS_SHARE` | 0.55 | Brakes onto the line later and harder; less grip left for the driver | Starts braking earlier; a softer arrival |
+| `ALONG_MARGIN` | 0.85 | The driver's speed changes faster while getting on; more risk of overshoot | The stick feels lazier until the robot is on the line |
+| `STEER_MARGIN` | 0.1 | Less top speed along the rail while off it; less overshoot at full stick | Overshoots the line at full stick |
+| `STEER_BLEND_METERS` | 0.05 m | Counts as "on the rail" sooner | Holds the driver back until closer to the line |
+| `SETTLE_METERS_PER_SECOND` | 0.5 m/s | A released stick settles onto the line faster | A bumped robot comes back more slowly |
+| `ACROSS_SETTLED_METERS_PER_SECOND` | 0.05 m/s | Releases the driver's full grip sooner | Later, safer |
+| `HEADING_DEADBAND_RADIANS` | 0.3° | The held heading stops hunting | Holds the heading more tightly |
+
+## What to log
+
+`DriveOnRail` publishes under `DriveOnRail/`.
+
+| Entry | What it tells you |
+| --- | --- |
+| `CrossMeters` | How far off the line, signed |
+| `AlongMeters` | How far along the rail |
+| `PullMetersPerSecond` | The most the rail was allowed to pull across |
+| `CrossMetersPerSecond`, `AlongMetersPerSecond` | What it asked for across the rail, and what the driver got along it |
+| `Driver`, `Wanted`, `Commanded` | The sticks, the law's wish before the limiter, and what was sent |
+
+Reading a log:
+
+- **`CrossMeters` changes sign as the robot joins.** It overshot. Lower `ACROSS_SHARE` or raise `STEER_MARGIN`.
+- **`AlongMetersPerSecond` lags `Driver` for a long time.** The robot is slow to count as on the line. Check
+  `CrossMeters` is really settling inside `STEER_BLEND_METERS`.
+- **`Wanted` and `Commanded` differ for the whole approach.** The limiter is doing the work, which means the
+  law is asking for more than the robot's traction. Lower `ACROSS_SHARE`.
+
+## What it does not do
+
+- **It does not decide when a rail is on.** Your code does, usually from a button.
+- **It does not drive along the rail on its own.** With the stick released the robot gets onto the line and
+  stops.
+- **It does not avoid anything.**
+
+## More
+
+- [The stopping law](/concepts/stopping-law/) and [The output limiter](/concepts/output-limiter/): the library
+  pieces this is built from.
+- [Intake assist](/robot/intake-assist/): the gentler assist, which only nudges.
+- [Teleop at the paths' limits](/guides/teleop-limiter/): plain driving through the same limiter.

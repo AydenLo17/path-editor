@@ -47,7 +47,7 @@ out; the path is never rebuilt):
 
 A **moving goal** (`bindGoal`, e.g. a tag or a game piece seen by vision) re-plans the rest of the path when
 the goal moves more than 2 cm: one quintic from where the robot is on the path to the goal, ending at the
-path's end speed, so an intake path still drives through its piece. The follower takes the goal as given, so hand it one that is already filtered (`TagGoal`): a camera's
+path's end speed, so an intake path still drives through its piece. The follower takes the goal as given, so hand it one that is already filtered (robot code: Precision-Drive's `TagFilter`): a camera's
 centimetre or two of noise each loop otherwise has the robot chasing it.
 
 **Feed-forward.** `commandedAcceleration()` is the acceleration the command just asked for (the limiter's
@@ -61,7 +61,7 @@ push that it carries of the weight: a robot speeding up leans back, and a quarte
 front wheels' grip. The follow commands send it once they are told where the modules are:
 
 ```java
-myelin.withWheelForces(drive.getModuleLocations(), drive::driveFieldVelocity);   // every path command, and the driver assist
+myelin.withWheelForces(drive.getModuleLocations(), drive::driveFieldVelocity);   // every path command, and teleop
 
 // in the drivetrain (CTRE swerve): the velocity, and each wheel's push in newtons, field-relative
 public void driveFieldVelocity(ChassisVelocities velocity, double[] forcesX, double[] forcesY) {
@@ -73,9 +73,21 @@ public void driveFieldVelocity(ChassisVelocities velocity, double[] forcesX, dou
 The forces are mass and inertia times the acceleration and nothing else: friction is left to the drive
 motors' static gain (kS). Without `withWheelForces` the commands send the velocity alone, as before.
 
-**Settings** (`FollowerConfig`): `latencySeconds` (measure it on the robot), `crossTrackKp`, `headingKp`,
-`brakeMetersPerSecondSquared` (the traction limit unless set), `easeInPerSecond`, `headingEaseInPerSecond`,
-`positionToleranceMeters` and `headingToleranceRadians`. Everything else is a named constant in `PathFollower`.
+**Settings** (`FollowerConfig`), set in the `"follower"` section of `deploy/paths/robot.json`, which the robot
+reads at boot and the editor's preview reads too, so the two follow with the same numbers
+(`"follower": { "easeInPerSecond": 8 }`; `myelin.withSettings` still overrides in code, where the editor cannot
+see it):
+
+- the gains: `latencySeconds` (measure it on the robot), `crossTrackKp`, `headingKp`,
+  `brakeMetersPerSecondSquared` (the traction limit unless set), `easeInPerSecond`, `headingEaseInPerSecond`;
+- what finished means: `positionToleranceMeters`, `headingToleranceRadians`, `settledMetersPerSecond` and
+  `settleSeconds`, and `finishRadiusMeters` (where the finish takes over);
+- when a moving goal counts as moved: `goalMoveMeters`, `goalMoveRadians`;
+- when an on-the-fly drive plans again: `replanMeters`, `replanCooldownSeconds`, `goalReplanMeters`,
+  `goalReplanCooldownSeconds`.
+
+A key in that section that is not one of these fails at boot. What is left as a named constant in `PathFollower`
+is not for tuning (search windows, deadbands of a few millimetres).
 
 ### 3. On the fly (`frc.team5712.path.plan`, at go)
 
@@ -100,8 +112,7 @@ About 1,500 lines of code carry the ideas. Read them in this order:
 
 1. `follow/PathFollower.java`: `step()` and its three laws, `followPath`, `turnOnTheSpot` and `driveToGoal`.
 2. `follow/StoppingLaw.java` (DriveToPose's law, 28 lines) and `follow/OutputLimiter.java` (the one limiter,
-   teleop's too). `follow/WheelForces.java` (the feed-forward), `follow/TagFilter.java` (a goal from a tag) and
-   `follow/RailLaw.java` (holding a line while the driver drives) are short and stand alone.
+   teleop's too). `follow/WheelForces.java` (the feed-forward) is short and stands alone.
 3. `core/VelocityProfile.java`, for the two passes.
 4. `plan/OnTheFly.java` (plan, follow, re-plan) and `plan/Pathfinder.java`. `plan()` is its five steps: snap,
    route, waypoints, smooth, profile.
@@ -155,7 +166,13 @@ vendordep, and WPILib 2027 alpha-7):
 
     https://hemlock5712.github.io/path-editor/vendordep/Myelin.json
 
-Version 2027.0.0-alpha-4 is there since 2026-11-28. alpha-3 (the same day) is the smaller API
+Version 2027.0.0-alpha-5 is there since 2026-11-28. It no longer has the tag filter, the game-piece filter, the
+piece assist or the rail, which are robot code now, so code that calls them does not compile against it
+(lib/MIGRATION.md, top); it reads the follower's settings from `robot.json`'s `"follower"` section, and adds
+`Myelin.withStatusListener`. Precision-Drive's `library-drive` builds against it from the published address and
+passes its 53 tests; the published jar and pom are the built files, byte for byte.
+
+alpha-4 (2026-11-28) stays available, as do the others. alpha-3 (the same day) is the smaller API
 (`frc.team5712.myelin`, lib/MIGRATION.md), which code written for alpha-2 does not compile against; alpha-4 has the
 same API and plans a robot file with no spin limits to the limits the follower applies (`RobotConfig.spinCapRadPerSec`,
 `spinAccelCapRadPerSecSquared`: 540°/s and 720°/s²), where the plan used to take "none given" as no limit and the
@@ -168,6 +185,11 @@ from this repository's `gh-pages` branch. None of them has run on a robot.
 `vendordep/Myelin.json` and `maven-metadata.xml`. Never change a version that is already published: robot
 projects cache it.
 
+**A text file in the maven folder must be committed byte for byte.** Gradle writes the `.pom` with Windows line
+endings and its checksum files are of those bytes; with `core.autocrlf` on, a plain `git add` stores it with
+Unix ones and the published pom no longer matches its checksums. Add the new folder with
+`git -c core.autocrlf=false add` (alpha-5 was; the poms of alpha-1 to alpha-4 were not, and stay as published).
+
 ```
 lib/gradlew -p lib vendordep
 ```
@@ -179,7 +201,7 @@ Myelin.json                                   the file a robot project copies in
 maven/frc/team5712/myelin-java/<version>/     the jar, the sources jar and the pom
 ```
 
-- `-PvendordepVersion=2027.0.0-alpha-4` sets the version (2027.0.0-alpha-1 unless given).
+- `-PvendordepVersion=2027.0.0-alpha-5` sets the version (2027.0.0-alpha-1 unless given).
 - `-PvendordepMavenUrl=<url>` is where `maven/` is served from, written into `Myelin.json`. The default is the
   GitHub Pages address above. To try a build on one machine before publishing it, pass a `file:///` URL to
   `lib/build/vendordep/maven/`.
@@ -386,9 +408,8 @@ myelin.on(Events.INTAKE_DOWN, intake.lower())        // an event drawn in the ed
 | --- | --- |
 | `Myelin` | everything in `deploy/paths`, wired to the drivetrain: it builds the commands |
 | `PathCommand` | what `follow`, `driveTo`, `driveToMeasured` and `driveToThenFollow` return, with one set of options |
-| `DriverAssist` | teleop at the paths' limits: the sticks through the limiter, held to a `Rail`, or nudged onto a game piece |
-| `Rail` | a line to hold the robot to |
-| `TagGoal`, `PieceMap` | a goal from an AprilTag's sightings; the game pieces from a camera's |
+| `DriverAssist` | teleop at the paths' limits: the sticks through the limiter |
+| `PathStatus` | one loop of a running path, for robot code that logs its own way (`myelin.withStatusListener`) |
 | `WheelForceDrive` | the drivetrain's three-argument drive, for the feed-forward |
 | `PathId`, `EventId`, `PointId` | what the editor's generated names implement |
 
@@ -636,26 +657,24 @@ myelin.follow("ToScore").withMovingGoal(vision::scoringPoseIfSeen); // a drawn p
   rest of the path is planned again from the robot's progress to the goal (`PathFollower.bindGoal`), and in the
   last 0.3 m DriveToPose's law drives straight to it. That piece knows no obstacles, so on an on-the-fly path a
   goal that has moved more than 10 cm from where the path was planned to is planned to again, round them
-  (`OnTheFly.GOAL_REPLAN_METERS`, at most every 0.2 s). Either alone falls short on the bench: the re-plan alone
+  (`FollowerConfig.goalReplanMeters`, at most every 0.2 s). Either alone falls short on the bench: the re-plan alone
   missed a game piece by 10 cm on a drive-through (a library path has no pathfinder), and the piece alone
   touched an obstacle in 36 of 72 on-the-fly moving-goal runs with a perfect pose. Together: every run
   finishes, none touching (`bench/h2h.py`). The pathfinding e2e suite runs it on blue and red, with the goal seen 8 cm and 3°
   away once the robot is 1.5 m out. The goal is followed as given: hand over one that is already filtered
-  (`TagGoal`). The follower's own averaging of raw estimates was removed on 2026-11-28; `TagGoal` does that job.
+  (robot code's job). The follower's own averaging of raw estimates was removed on 2026-11-28.
 
-- **Driving to a pose, and to a tag.** These replace Precision-Drive's `DriveToPose`, `DriveToTag`,
-  `AccelerationLimiter` and the filter in `TagTracker`. A library with no field file plans on an empty field, so
-  `myelin.driveTo(pose)` is a drive-to-pose from anywhere: a few metres off, a few centimetres off, or on the goal
-  already (`DriveToPoseTest`).
+- **Driving to a pose, and to a tag.** These replace Precision-Drive's `DriveToPose`, `DriveToTag` and
+  `AccelerationLimiter`. A library with no field file plans on an empty field, so `myelin.driveTo(pose)` is a
+  drive-to-pose from anywhere: a few metres off, a few centimetres off, or on the goal already
+  (`DriveToPoseTest`).
 
   ```java
   myelin.driveTo(pose).withTolerance(0.05, Rotation2d.fromDegrees(2));  // what finished means (2 cm and 1° unless set)
 
-  TagGoal reefTag = new TagGoal(new Transform2d(0.45, 0.0, Rotation2d.k180deg));  // 45 cm out of the tag, facing it
-  reefTag.add(tagInRobot, drive.getOdometryPoseAt(captureTime), now);   // robot code: every frame that sees the tag
   myelin.driveToMeasured(() -> mapGoal)                                 // set off for the field map's spot
-      .withMovingGoal(() -> reefTag.fieldGoal(drive.getOdometryPose(), drive.getPose()))
-      .finishWhen(reefTag::hasLock);                                    // not done until the tag was really seen
+      .withMovingGoal(tracker::getFieldGoal)                            // robot code's own filter of the tag
+      .finishWhen(tracker::hasLock);                                    // not done until the tag was really seen
 
   DriverAssist teleop = myelin.driverAssist();                          // teleop: the limiter the paths go through
   teleop.reset();                                                       // when the drive command starts
@@ -665,66 +684,16 @@ myelin.follow("ToScore").withMovingGoal(vision::scoringPoseIfSeen); // a drawn p
   - `withTolerance` is on every `PathCommand`, drawn paths included.
   - `finishWhen(condition)` (`PathFollower.finishWhen`): the robot drives to the goal and
     holds it, and the command finishes once the condition is true. Add a timeout in case it never is.
-  - `TagGoal` (`follow/TagFilter` underneath) has no camera in it. Robot code reads the camera, applies its
-    corrections and looks up the odometry pose at capture; the library filters the sightings (a Kalman filter
-    per axis, noise growing with distance, one stray sighting ignored, locked after three) and gives the goal in
-    the field frame, measured from the odometry pose so a vision correction cancels.
   - `DriverAssist.drive` (`follow/OutputLimiter` underneath) limits to the robot file's traction limit, motors and
     spin cap, and sends the feed-forward for the step it just took when `withWheelForces` is set.
 
-- **Rails and the intake assist** (driver assists; Precision-Drive's `Rail` and `PieceAssist` maths, lessons 3
-  and 4). A `Rail` is a line the robot is held to while the driver drives along it: under a trench, along a
-  platform. `RailLaw` pulls the robot back onto the line with the finish's `StoppingLaw` in one dimension, keeps
-  the part of the stick that points along the line, stops at the rail's ends, and holds a heading if the rail
-  has one. `PieceAssist` picks the game piece the driver is already heading for, keeps the driver's speed and
-  turns their direction to point the intake at it: a sideways slide of side ÷ ahead of their speed (times
-  `EAGERNESS`, 1.5), capped at 0.6 of it. It is not a rail: it never takes the direction over, it bends it by
-  the angle to the piece (9° for a piece 25 cm off seen 2.2 m out, where getting onto the piece's line as fast
-  as possible swerved 25°).
-
-  ```java
-  Rail trench = Rail.through(new Translation2d(4.0, 1.0), Rotation2d.ZERO).withPullIn(0.5);   // written for blue
-  DriverAssist assist = myelin.driverAssist();                               // robot init, one per command
-  assist.reset();                                                            // when the command starts
-  assist.driveOnRail(trench, fromTheSticks, maxSpeed);                       // every loop, or:
-  assist.driveTowardPiece(pieces, robotToIntake, fromTheSticks);
-  ```
-
-  - Its limits are the robot file's, where the robot code had its own constants: braking onto the rail plans on
-    0.55 of the traction limit (`RailLaw.ACROSS_SHARE`; 6.2 m/s² for Precision-Drive's robot, where the constant
-    was 6), and the driver's speed along it may change by 0.85 of the grip left over (7.9 m/s², where it was 8).
-    The reaction time, ease-in and heading limits are the `FollowerConfig`'s.
-  - The command goes through the `OutputLimiter`, as teleop and the paths do.
-  - **How much the rail takes from the driver.** Across the line it is a hard rail: on it, a full stick straight
-    across moves the robot 0 m/s, and letting go of the button is the way off. How hard it pulls the robot *on*
-    is the rail's `pullIn` (`rail.withPullIn(0.5)`): a share of the driver's speed along the rail, so the robot
-    slides on at a fixed angle, `atan(pullIn)`, and joins the line about (how far off ÷ pullIn) further along.
-    The driver picks where it joins by when they press the button. Their own push toward the line counts in
-    full, so steering at it always gets there sooner; their push away is ignored; and with the stick released
-    it still settles at 0.5 m/s (`RailLaw.SETTLE_METERS_PER_SECOND`). With no `pullIn` the rail pulls as fast
-    as the robot can, as it did before. From 1.2 m off at 3 m/s along (`RailFollowerTest` prints it):
-
-    | pullIn | Peak speed across | Travel turned | To the line | Joins after | Driver's speed kept |
-    |---|---|---|---|---|---|
-    | none | 3.15 m/s | 61° | 0.74 s | 1.9 m | 85 % |
-    | 1.0 | 3.00 m/s | 48° | 0.72 s | 2.1 m | 97 % |
-    | 0.5 | 1.50 m/s | 27° | 0.94 s | 2.8 m | 100 % |
-    | 0.3 | 0.90 m/s | 17° | 1.40 s | 4.2 m | 100 % |
-    | 0.2 | 0.60 m/s | 11° | 2.02 s | 6.1 m | 100 % |
-
-    Which share is right is a feel number for a driver on the robot; nothing here measures that.
-  - The feed-forward is the plan's, as for a path: across the rail only the law's own braking (the command
-    there follows the measured pose), along it the driver's change. A test holds the rail with a 4 mm wobble in
-    the pose and checks the feed-forward stays quiet (`RailFollowerTest`).
-  - The frame is whichever the pose is in: a rail knows nothing about the field's walls or its middle.
-  - `PieceMap` (`follow/PieceFilter` underneath) keeps the pieces between photos, as `TagGoal` keeps a tag.
-    Robot code reads the camera and turns each detection into a spot on the floor; the library remembers which
-    piece is which, weighs each sighting by how good it is (a camera measures angles: looking down from 33 cm,
-    an angle error is ten times larger in range than to the side at 2 m, and both grow with distance), ignores
-    a detection seen once, and forgets a piece after half a second. The assist stays with the piece it is
-    chasing unless another is 10° more in line with the stick. On the bench that takes the worst miss from 20
-    to 45 cm down to under 5 cm when detections drop out, a false one appears or two pieces are nearly tied;
-    the average miss is the same (bench/RESULTS.md, "Game pieces").
+- **What is robot code, not the library** (since 2026-11-28; `lib/MIGRATION.md` has the table). The filter that
+  turns a camera's sightings of a tag into a goal, the filter that keeps game pieces between photos, the intake
+  assist and the rail are numbers a team tunes over a season and wants to log and replay, and a vendordep has to
+  be published again to change one. They are in Precision-Drive's own source (`frc.robot.subsystems.vision` and
+  `frc.robot.assist`), built on what stays public here: `OutputLimiter`, `StoppingLaw`, `WheelForces` and
+  `FollowerConfig`. The docs site walks through each under "In your robot code". Their bench results are still
+  in bench/RESULTS.md ("Game pieces", and the rail's pull-in table).
 
 - **Mechanisms out (footprints).** `robot.json` can name footprints, each the bumpers plus how far a mechanism
   reaches past them on each side (`"footprints": [{ "name": "intakeOut", "frontMeters": 0.3, "retractSeconds": 0.4 }]`,
@@ -749,7 +718,7 @@ myelin.follow("ToScore").withMovingGoal(vision::scoringPoseIfSeen); // a drawn p
   no WPILib). This is the one place path work happens at go: about 1 ms median and under 5 ms at the 95th
   percentile on the desktop.
   - A start or goal inside a grown obstacle is snapped out.
-  - If the robot ends up more than 20 cm off the plan (`OnTheFly.DEFAULT_REPLAN_METERS`, e.g. after a hard shove),
+  - If the robot ends up more than 20 cm off the plan (`FollowerConfig.replanMeters`, e.g. after a hard shove),
     it plans again from where it is, at the speed it's going, at most once per 0.5 s.
     `command.onTheFly().requestReplan()` asks for a re-plan at any time.
 - **Hand-over.** `driveToThenFollow` arrives along the path's start direction at the path's start speed. Inside the

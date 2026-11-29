@@ -7,6 +7,7 @@ import frc.team5712.path.core.PathEvent;
 import frc.team5712.path.core.PathFile;
 import frc.team5712.path.core.RobotConfig;
 import frc.team5712.path.core.RobotFile;
+import frc.team5712.path.follow.FollowerConfig;
 import frc.team5712.path.plan.FieldMap;
 import frc.team5712.path.plan.Pathfinder;
 import frc.team5712.path.plan.PlannerConfig;
@@ -80,7 +81,16 @@ final class PathLibrary {
   private PathLibrary(Map<String, Path> paths, RobotConfig robot, double buildMillis) {
     this.paths = Collections.unmodifiableMap(paths);
     this.robot = robot;
+    this.followerSettings = FollowerConfig.defaults(robot);
     this.buildMillis = buildMillis;
+  }
+
+  /** The follower's settings: the defaults, with whatever robot.json's {@code "follower"} section sets. */
+  private FollowerConfig followerSettings;
+
+  /** The follower's settings from robot.json ({@link FollowerConfig#fromRobotFile}), or the defaults. */
+  public FollowerConfig followerSettings() {
+    return followerSettings;
   }
 
   /**
@@ -99,6 +109,10 @@ final class PathLibrary {
     File robotFile = new File(dir, "robot.json");
     RobotConfig robot = robotFile.isFile() ? RobotFile.read(read(robotFile)) : RobotConfig.DEFAULT;
     PathLibrary lib = loadAll(dir, robot);
+    if (robotFile.isFile()) {
+      lib.followerSettings =
+          FollowerConfig.fromRobotFile(robot, PathFile.asMap(Json.parse(read(robotFile)), "robot.json"));
+    }
     long t0 = System.nanoTime();
     PlannerConfig planner = robotFile.isFile()
         ? PlannerConfig.fromRobotFile(PathFile.asMap(Json.parse(read(robotFile)), "robot.json"))

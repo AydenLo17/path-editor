@@ -33,6 +33,19 @@ export interface FollowerConfig {
   readonly headingEaseInPerSecond: number;
   readonly positionToleranceMeters: number;
   readonly headingToleranceRadians: number;
+  /** Finished: also slower than this, for settleSeconds. */
+  readonly settledMetersPerSecond: number;
+  readonly settleSeconds: number;
+  /** Within this of a stopping end the finish (DriveToPose's law) takes over. */
+  readonly finishRadiusMeters: number;
+  /** A moving goal that moved and turned less than these is the same goal (Java only: the port has no moving goal). */
+  readonly goalMoveMeters: number;
+  readonly goalMoveRadians: number;
+  /** When an on-the-fly drive plans again (Java's OnTheFly; carried here so the two configs match). */
+  readonly replanMeters: number;
+  readonly replanCooldownSeconds: number;
+  readonly goalReplanMeters: number;
+  readonly goalReplanCooldownSeconds: number;
 }
 
 /** The defaults for a robot, with any fields overridden by name (as FollowerConfig.Builder.set). */
@@ -47,8 +60,42 @@ export function followerConfig(robot: RobotConfig, options: Partial<Omit<Followe
     headingEaseInPerSecond: 5.0,
     positionToleranceMeters: 0.02,
     headingToleranceRadians: 1.0 * DEG,
+    settledMetersPerSecond: 0.05,
+    settleSeconds: 0.1,
+    finishRadiusMeters: 0.3,
+    goalMoveMeters: 0.02,
+    goalMoveRadians: 2.0 * DEG,
+    replanMeters: 0.2,
+    replanCooldownSeconds: 0.5,
+    goalReplanMeters: 0.1,
+    goalReplanCooldownSeconds: 0.2,
     ...options,
   };
+}
+
+/** The settings by name, without the robot. */
+export type FollowerOptions = Partial<Omit<FollowerConfig, "robot">>;
+
+/** robot.json's key for the follower's settings (FollowerConfig.ROBOT_FILE_KEY). */
+export const FOLLOWER_FILE_KEY = "follower";
+
+/**
+ * What robot.json's "follower" section sets (FollowerConfig.fromRobotFile): the robot reads it at boot, so the
+ * editor's preview follows with the same settings. `section` is that key's value, or undefined when the file
+ * has none. A key that is not a setting, or not a number, is an error, as it is on the robot.
+ */
+export function followerOptionsFromRobotFile(section: unknown): FollowerOptions {
+  if (section === undefined || section === null) return {};
+  if (typeof section !== "object" || Array.isArray(section)) throw new Error(`robot.json: "${FOLLOWER_FILE_KEY}" must be an object`);
+  const names = new Set(Object.keys(followerConfig(null as unknown as RobotConfig)).filter((k) => k !== "robot"));
+  const out: Record<string, number> = {};
+  for (const [key, value] of Object.entries(section as Record<string, unknown>)) {
+    if (!names.has(key) || typeof value !== "number") {
+      throw new Error(`robot.json: "${FOLLOWER_FILE_KEY}" has no number setting "${key}" (the settings are FollowerConfig's)`);
+    }
+    out[key] = value;
+  }
+  return out;
 }
 
 /** The spin cap: the robot's, or 540°/s (FollowerConfig.maxOmegaRadPerSec). */
@@ -169,12 +216,9 @@ export const PHASES: readonly Phase[] = ["IDLE", "TRACKING", "TERMINAL", "FINISH
 const NOMINAL_LOOP_SECONDS = 0.02;
 /** The follower's fixed numbers (PathFollower.java): see there. */
 const WINDOW_METERS = 0.5;
-const TERMINAL_RADIUS_METERS = 0.3;
 const TERMINAL_TURN_RADIANS = 2.0 * DEG;
 const STOP_DEADBAND_METERS = 0.003;
 const HEADING_DEADBAND_RADIANS = 0.3 * DEG;
-const SETTLED_METERS_PER_SECOND = 0.05;
-const DEBOUNCE_SECONDS = 0.1;
 /** Progress reads no closer to a cusp than this (its tangent is undefined), and steps past it by as much. */
 const CUSP_EDGE_METERS = 1e-3;
 const MAX_PROGRESS_RATE = 8.0;
@@ -323,7 +367,7 @@ export class PathFollower {
   private readyToFinish(remaining: number): boolean {
     const active = this.active;
     const turnLeft = active.sample(active.lengthMeters).headingRadians - active.heading.sample(this.s).radians;
-    return !this.rollingEnd && remaining < TERMINAL_RADIUS_METERS && Math.abs(wrap(turnLeft)) <= TERMINAL_TURN_RADIANS
+    return !this.rollingEnd && remaining < this.cfg.finishRadiusMeters && Math.abs(wrap(turnLeft)) <= TERMINAL_TURN_RADIANS
       && Number.isNaN(active.geometry.nextCusp(this.s));
   }
 
@@ -525,13 +569,13 @@ export class PathFollower {
     const d = javaHypot(this.refX - pose.xMeters, this.refY - pose.yMeters);
     const yaw = Math.abs(wrap(this.goal.headingRadians - pose.headingRadians));
     const speed = javaHypot(vel.vxMetersPerSecond, vel.vyMetersPerSecond);
-    const ok = d < cfg.positionToleranceMeters && yaw < cfg.headingToleranceRadians && speed < SETTLED_METERS_PER_SECOND;
+    const ok = d < cfg.positionToleranceMeters && yaw < cfg.headingToleranceRadians && speed < cfg.settledMetersPerSecond;
     if (!ok) {
       this.settledSince = Number.NaN;
     } else if (Number.isNaN(this.settledSince)) {
       this.settledSince = t;
     }
-    if (ok && t - this.settledSince >= DEBOUNCE_SECONDS - 1e-9) this.finish();
+    if (ok && t - this.settledSince >= cfg.settleSeconds - 1e-9) this.finish();
   }
 
   private finish(): void {

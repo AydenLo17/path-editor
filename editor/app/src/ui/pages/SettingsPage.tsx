@@ -1,16 +1,19 @@
 // Settings: the things that rarely change, out of the editor's way. Robot (robot.json), defaults for new
 // paths, the field and its obstacles (field.json), the project (red flip, the generated names), the Sim
-// preview's drivetrain, and the editor's own preferences.
+// preview's drivetrain, and the editor's own preferences. Follower is robot.json's "follower" section: how the
+// path follower drives, read by the robot at boot and by the Sim preview.
 
 import { useEffect, useState } from "react";
-import { Bot, Cpu, FolderCog, Hexagon, Map as MapIcon, Plus, Route, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Bot, Cpu, Crosshair, FolderCog, Hexagon, Map as MapIcon, Plus, Route, SlidersHorizontal, Trash2 } from "lucide-react";
 import {
   checkRobot,
+  followerConfig,
   gripMetersPerSecondSquared,
   KRAKEN_X60_FOC,
   tipDistanceInUseMeters,
   tipMetersPerSecondSquared,
   wheelSpeedCapMetersPerSecond,
+  type FollowerOptions,
   type Motor,
   type RobotConfig,
 } from "../../../../core/src/index.ts";
@@ -48,6 +51,7 @@ import { showQuickStart } from "../QuickStart.tsx";
 
 const TABS: readonly { tab: SettingsTab; label: string; icon: typeof Bot }[] = [
   { tab: "robot", label: "Robot", icon: Bot },
+  { tab: "follower", label: "Follower", icon: Crosshair },
   { tab: "defaults", label: "Path defaults", icon: Route },
   { tab: "field", label: "Field", icon: MapIcon },
   { tab: "project", label: "Project", icon: FolderCog },
@@ -708,6 +712,119 @@ function ProjectTab() {
   );
 }
 
+/** One follower setting: FollowerConfig's name for it, and how the page shows it. */
+interface FollowerField {
+  readonly key: keyof FollowerOptions;
+  readonly label: string;
+  readonly unit?: string;
+  /** Stored in radians (as the robot reads it), shown in degrees. */
+  readonly degrees?: boolean;
+  readonly min: number;
+  readonly title: string;
+}
+
+const FOLLOWER_GROUPS: readonly { readonly title: string; readonly hint: string; readonly fields: readonly FollowerField[] }[] = [
+  {
+    title: "Following the path",
+    hint: "How hard the robot is held to the plan. Measure the latency on the robot first; the rest rarely need changing.",
+    fields: [
+      { key: "latencySeconds", label: "Latency", unit: "s", min: 0, title: "How late the drivetrain answers a command. The plan is read this far ahead" },
+      { key: "crossTrackKp", label: "Cross-track gain", unit: "m/s per m", min: 0, title: "Sideways speed per metre off the path" },
+      { key: "headingKp", label: "Heading gain", unit: "rad/s per rad", min: 0, title: "Turn rate per radian of heading error" },
+      { key: "brakeMetersPerSecondSquared", label: "Braking", unit: "m/s²", min: 0.1, title: "How hard the stopping law brakes. Lower it if the robot overshoots" },
+      { key: "easeInPerSecond", label: "Ease-in", unit: "m/s per m", min: 0.1, title: "How hard the last few centimetres are driven: speed per metre left. Higher settles sooner; too high and the robot twitches on its goal" },
+      { key: "headingEaseInPerSecond", label: "Heading ease-in", unit: "rad/s per rad", min: 0.1, title: "The same for the heading" },
+    ],
+  },
+  {
+    title: "What finished means",
+    hint: "A path that stops is finished once the robot is this close, this well turned and this slow, for this long.",
+    fields: [
+      { key: "positionToleranceMeters", label: "Position tolerance", unit: "m", min: 0.001, title: "Finished: this close to the goal" },
+      { key: "headingToleranceRadians", label: "Heading tolerance", unit: "°", degrees: true, min: 0.01, title: "Finished: this well turned" },
+      { key: "settledMetersPerSecond", label: "Settled below", unit: "m/s", min: 0.001, title: "Finished: measured slower than this" },
+      { key: "settleSeconds", label: "Held for", unit: "s", min: 0, title: "Finished: all of that held for this long. Raise it if the next command starts while the robot is still rocking" },
+      { key: "finishRadiusMeters", label: "Finish radius", unit: "m", min: 0.01, title: "Within this of a stopping end the robot stops reading the plan and drives straight at the goal" },
+    ],
+  },
+  {
+    title: "Moving goals and planning again",
+    hint: "For a goal from a camera, and for drives planned on the field. The Sim preview does not use these: it follows a drawn path.",
+    fields: [
+      { key: "goalMoveMeters", label: "Goal moved by", unit: "m", min: 0, title: "A moving goal that has moved less than this is the same goal: the path is not planned again" },
+      { key: "goalMoveRadians", label: "Goal turned by", unit: "°", degrees: true, min: 0, title: "...and turned less than this. Raise both if a camera's goal has the robot planning again every loop" },
+      { key: "replanMeters", label: "Plan again when off by", unit: "m", min: 0.01, title: "An on-the-fly drive plans again, round the obstacles, when the robot is knocked this far off its path" },
+      { key: "replanCooldownSeconds", label: "At most every", unit: "s", min: 0, title: "At most one such re-plan per this long" },
+      { key: "goalReplanMeters", label: "Plan again when the goal is off by", unit: "m", min: 0.01, title: "An on-the-fly drive plans again when its moving goal is this far from the goal the path was planned to" },
+      { key: "goalReplanCooldownSeconds", label: "At most every", unit: "s", min: 0, title: "At most one such re-plan per this long" },
+    ],
+  },
+];
+
+const DEGREES = 180 / Math.PI;
+
+/** robot.json's "follower" section: a blank field is the follower's default and is left out of the file. */
+function FollowerTab() {
+  const follower = useEditor((s) => s.project.robot.follower);
+  const robot = useEditor((s) => s.project.robot.config);
+  const defaults = followerConfig(robot);
+  const set = (field: FollowerField, shown: number) =>
+    editProject(field.label, (p) => {
+      const next: Record<string, number> = { ...(p.robot.follower as Record<string, number>) };
+      if (Number.isFinite(shown)) next[field.key] = field.degrees ? shown / DEGREES : shown;
+      else delete next[field.key];
+      return { ...p, robot: { ...p.robot, follower: next } };
+    });
+  const changed = Object.keys(follower).length;
+  return (
+    <section className="settings-section" aria-label="Follower">
+      <h3>Path follower</h3>
+      <p className="hint">
+        How the robot follows a path. Saved in <code>robot.json</code>'s <code>follower</code> section, which the robot reads at boot and the Sim
+        preview follows with, so the preview shows the robot you tuned. A blank field is the follower's own default and is left out of the file.
+        A setting changed in robot code instead (<code>myelin.withSettings</code>) is not seen here.
+      </p>
+      {FOLLOWER_GROUPS.map((group) => (
+        <div className="settings-group" key={group.title}>
+          <h4>{group.title}</h4>
+          <p className="hint">{group.hint}</p>
+          <div className="grid3">
+            {group.fields.map((field) => {
+              const scale = field.degrees ? DEGREES : 1;
+              const standard = defaults[field.key] * scale;
+              const stored = follower[field.key];
+              return (
+                <NumberField
+                  key={field.key}
+                  label={field.label}
+                  unit={field.unit}
+                  min={field.min}
+                  blank={Number.isFinite(standard) ? `default ${formatNumber(standard, 3)}` : "the traction limit"}
+                  blankValue={Number.NaN}
+                  value={stored === undefined ? Number.NaN : stored * scale}
+                  code={field.key}
+                  title={field.title}
+                  testId={`follower-${field.key}`}
+                  onCommit={(v) => set(field, v)}
+                />
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <p className="stats" data-testid="follower-changed">
+        {changed === 0 ? <>Every setting is at its default.</> : <>{changed} {changed === 1 ? "setting differs" : "settings differ"} from the defaults.</>}
+        {follower.latencySeconds === undefined && <> With no latency set, the Sim preview gives the follower its simulated drivetrain's own delay; the robot uses {formatNumber(defaults.latencySeconds, 2)} s.</>}
+      </p>
+      <div>
+        <Button variant="ghost" onClick={() => editProject("Follower defaults", (p) => ({ ...p, robot: { ...p.robot, follower: {} } }))}>
+          Follower defaults
+        </Button>
+      </div>
+    </section>
+  );
+}
+
 function SimTab() {
   const sim = useEditor((s) => s.project.settings.simPreview);
   const robot = useEditor((s) => s.project.robot.config);
@@ -818,6 +935,7 @@ export function SettingsPage() {
       </nav>
       <div className="settings-body" role="tabpanel">
         {tab === "robot" && <RobotSettingsTab />}
+        {tab === "follower" && <FollowerTab />}
         {tab === "defaults" && <DefaultsTab />}
         {tab === "field" && <FieldTab />}
         {tab === "project" && <ProjectTab />}

@@ -23,7 +23,7 @@ import java.util.function.Supplier;
  *       is, at the speed it is going, and carries on with the new path.
  *   <li>A moving goal ({@link #withMovingGoal}, e.g. a tag or a game piece): the follower re-plans the end of
  *       its path to small moves ({@link PathFollower#bindGoal}, which knows no obstacles); once the goal is more
- *       than {@link #GOAL_REPLAN_METERS} from the goal the path was planned to, it plans again round the
+ *       than {@link FollowerConfig#goalReplanMeters} from the goal the path was planned to, it plans again round the
  *       obstacles, to the latest value.
  * </ul>
  *
@@ -31,16 +31,10 @@ import java.util.function.Supplier;
  * caller flips an authored blue-frame goal for the red alliance before handing it in.
  */
 public final class OnTheFly {
-  /** Default re-plan threshold: further off the path than this. */
-  public static final double DEFAULT_REPLAN_METERS = 0.20;
-  /** At most one automatic re-plan per this many seconds (the robot needs a moment to get back on). */
-  public static final double REPLAN_COOLDOWN_SECONDS = 0.5;
   /** The wider-margin route is used only when it is at most this much longer than the main one's. */
   public static final double WIDE_DETOUR_RATIO = 1.15;
-  /** A moving goal further than this from the goal the path was planned to plans again (m). */
-  public static final double GOAL_REPLAN_METERS = 0.10;
-  /** ...at most once per this long (s). */
-  public static final double GOAL_REPLAN_COOLDOWN_SECONDS = 0.2;
+  // When it plans again (how far off the path, how far the goal has moved, how often) is the follower's
+  // settings: FollowerConfig's replanMeters, replanCooldownSeconds, goalReplanMeters, goalReplanCooldownSeconds.
 
   private final Pathfinder pathfinder;
   private Pathfinder wide; // tried first when set: the same field with a wider margin
@@ -49,7 +43,7 @@ public final class OnTheFly {
   private final Supplier<Pose> goal;
   private double endSpeed;
   private double endTangent = Double.NaN;
-  private double replanAboveMeters = DEFAULT_REPLAN_METERS;
+  private double replanAboveMeters;
   private Supplier<Optional<Pose>> movingGoal;
   private BooleanSupplier finishGate;
   private Consumer<OnTheFly> onPlan = p -> {};
@@ -68,6 +62,7 @@ public final class OnTheFly {
   public OnTheFly(Pathfinder pathfinder, FollowerConfig config, Supplier<Pose> goal) {
     this.pathfinder = pathfinder;
     this.config = config;
+    this.replanAboveMeters = config.replanMeters();
     this.goal = goal;
   }
 
@@ -187,13 +182,13 @@ public final class OnTheFly {
     }
     boolean knocked = follower.phase() == PathFollower.Phase.TRACKING
         && Math.abs(follower.crossTrackMeters()) > replanAboveMeters
-        && t - lastPlanTime >= REPLAN_COOLDOWN_SECONDS;
+        && t - lastPlanTime >= config.replanCooldownSeconds();
     // the follower polls the moving goal and bends its path's end to it; once it has gone well away from where
     // this path was planned to, plan again, round the obstacles
     boolean goalMoved = movingGoal != null && follower.phase() == PathFollower.Phase.TRACKING
         && Math.hypot(follower.goal().xMeters() - plannedGoal.xMeters(), follower.goal().yMeters() - plannedGoal.yMeters())
-            > GOAL_REPLAN_METERS
-        && t - lastPlanTime >= GOAL_REPLAN_COOLDOWN_SECONDS;
+            > config.goalReplanMeters()
+        && t - lastPlanTime >= config.goalReplanCooldownSeconds();
     if ((knocked || goalMoved || replanRequested) && !follower.isFinished()) {
       replanRequested = false;
       replans++;

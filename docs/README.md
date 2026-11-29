@@ -70,13 +70,9 @@ drives it with `runFollowerSim` and returns the lines, marks and tracks; then na
 (`src/lib/player.ts`) is one script for every scene: it follows the theme, plays when scrolled into view, and
 opens on its last frame for a reader who has asked for reduced motion.
 
-The driver-assist scenes have no TypeScript port, so the Java library writes them. Regenerate after changing
-`RailLaw`, `RailFollower`, `PieceAssist` or the moving goal:
-
-```
-lib/gradlew -p lib jar
-java -cp lib/build/libs/pathcore.jar frc.team5712.path.tools.DocScenes docs/src/data/assists.json
-```
+The rail, intake-assist and tag scenes (`src/data/assists.json`) are frozen. The Java tool that wrote them
+(`DocScenes`) was removed when the rail, the piece assist and the filters moved out of the library into
+Precision-Drive's own code (`lib/MIGRATION.md`). They show the default numbers, which the move did not change.
 
 To record the editor clip again (it builds the editor and drives Edge):
 

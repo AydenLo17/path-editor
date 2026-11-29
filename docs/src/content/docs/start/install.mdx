@@ -76,6 +76,7 @@ version number.
 
 | Version | What changed |
 | --- | --- |
+| 2027.0.0-alpha-5 | The tag filter, the game-piece filter, the intake assist and the rail are no longer in the library: they are [robot code](/robot/tag-alignment/) a team owns and tunes, so code that calls `TagGoal`, `PieceMap`, `Rail`, `driveOnRail` or `driveTowardPiece` does not compile against it. The follower's settings are read from the [robot file](/files/robot-file/#follower)'s `"follower"` section, which the editor's preview reads too, and nine numbers that were fixed are now settings. `myelin.withStatusListener` hands each loop of a running path to robot code to log. |
 | 2027.0.0-alpha-4 | A robot file with no spin limits now plans to the limits the follower applies (540°/s, 720°/s²). Before, a turn that finished at the end of a path swung the heading about 28° past and back. No API change from alpha-3. |
 | 2027.0.0-alpha-3 | The smaller API these pages describe: one `Myelin` object, in the package `frc.team5712.myelin`. Code written for alpha-2 does not compile against it. Save the project in the editor once to regenerate `PathEditorNames`. |
 | 2027.0.0-alpha-2 | Adds `RailDrive.towardPiece(..., eagerness)`, so a team can set how hard the intake assist turns the driver. |

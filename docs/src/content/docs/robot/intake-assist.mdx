@@ -1,0 +1,152 @@
+---
+title: Intake assist
+description: A small sideways nudge that lines the intake up on the piece the driver is heading for. Robot code you own and tune.
+sidebar:
+  order: 3
+---
+import Scene from '../../../components/Scene.astro';
+
+Picking up a game piece at speed means lining the intake up to within a few centimeters. The intake assist
+keeps the driver's speed and turns their direction a little, so the intake arrives on the piece. Done well the
+driver does not notice it; they just always hit the intake.
+
+This is **robot code, not part of the library**. How hard it nudges is a matter of feel, and a driver will
+want it changed. The library supplies the limiter the result goes through.
+
+<Scene name="piece" caption="The nudge at two eagerness settings, and the choice between two pieces. The faint robot is the driver alone. Simulated drivetrain, default numbers; none has been set with a driver." />
+
+:::caution
+Every number here is a default from the simulator. None has been reviewed with a driver on a robot. Try it at
+low speed first.
+:::
+
+## The approach
+
+1. **Only help with the piece the driver is already heading for.** It never picks a different piece for them.
+2. **Slide sideways, in proportion to their speed.** A piece 25 cm to the left and 2 m ahead needs a slide of
+   one eighth of the forward speed to arrive on it. That is the smallest change of direction that works.
+3. **Keep it a nudge.** The slide is capped at a share of the driver's speed, and the driver's speed is kept.
+   Let go of the stick and the help stops too.
+4. **Stay with a piece.** Two pieces about equally in line would otherwise swap with every wobble of the
+   camera, and the robot would weave between them and take neither.
+
+It needs the piece's direction far more than its distance, which suits a camera. If the piece is 20 % further
+off than the camera thinks, the slide starts 20 % too strong and corrects itself as the robot closes in.
+
+## The code
+
+In `frc.robot.assist`:
+
+| Class | Job |
+| --- | --- |
+| [`PieceAssist`](https://github.com/Hemlock5712/Precision-Drive/blob/library-drive/src/main/java/frc/robot/assist/PieceAssist.java) | The choice and the nudge. Two static methods, no state. |
+| [`AssistDrive`](https://github.com/Hemlock5712/Precision-Drive/blob/library-drive/src/main/java/frc/robot/assist/AssistDrive.java) | The wiring: reads the pose, remembers the chosen piece and sends the result. Plain teleop and the rail go through it too. |
+| [`IntakeAssist`](https://github.com/Hemlock5712/Precision-Drive/blob/library-drive/src/main/java/frc/robot/commands/IntakeAssist.java) | The command: reads the sticks and logs. |
+
+### Choose the piece
+
+Everything is measured from the intake's mouth, not the robot's center.
+
+```java
+double angle = Math.abs(MathUtil.angleModulus(Math.atan2(dy, dx) - pushing));
+if (angle < bestAngle) {   // also means it's ahead: behind is 90° or more off
+  bestAngle = angle;
+  best = piece;
+}
+```
+
+`bestAngle` starts at `MAX_ANGLE_RADIANS`, so a piece outside the cone never wins. Then the choice sticks:
+last loop's piece keeps the job unless another is `SWITCH_RADIANS` more in line.
+
+### Work out the nudge
+
+Split the gap to the piece into **ahead** (along the way the driver is pushing) and **side**.
+
+```java
+double ahead = toPieceX * pushX + toPieceY * pushY;
+double side = -toPieceX * pushY + toPieceY * pushX;   // + = the piece is to the left of the push
+double slide = eagerness * side / Math.max(ahead, CLOSE_METERS) * speed;
+slide = Math.max(-ASSIST_RATIO * speed, Math.min(ASSIST_RATIO * speed, slide));
+```
+
+`side ÷ ahead` is the just-in-time slide. `eagerness` makes it a little more, so the intake is lined up early.
+`CLOSE_METERS` stops the slide running away as `ahead` goes to nothing.
+
+### Turn, don't add
+
+The nudge turns the driver's velocity. It does not make the robot faster.
+
+```java
+double keep = turned > 1e-9 ? speed / turned : 0.0;
+wanted = new ChassisVelocities(vx * keep, vy * keep, driver.omega);
+command = limit(wanted, dt);   // through the library's limiter, the one the paths use
+```
+
+### Use it
+
+```java
+AssistDrive assist = drivetrain.assistDrive();   // one per command, in its constructor
+
+assist.reset();                                  // when the command starts
+
+// Every loop. This sends the command to the drivetrain and returns what it sent.
+assist.driveTowardPiece(pieces.getFieldPieces(), ROBOT_TO_INTAKE, fromTheSticks, DriveTuning.PIECE_EAGERNESS);
+```
+
+With no piece in line, the result is the driver's velocity through the limiter: exactly plain teleop.
+
+## The numbers
+
+Constants at the top of `PieceAssist`, and `PIECE_EAGERNESS` in `DriveTuning`.
+
+| Constant | Starts at | Raise it and | Lower it and |
+| --- | --- | --- | --- |
+| `EAGERNESS` | 1.5 | Lined up sooner; the driver may feel the robot steer | The intake clips the piece's edge |
+| `ASSIST_RATIO` | 0.6 | A piece far to the side can still be reached; the pull is stronger | Gentler; a wide piece is missed |
+| `MAX_ANGLE_RADIANS` | 30° | Helps with pieces further off the stick; may grab one the driver did not mean | Only helps when nearly lined up already |
+| `MAX_DISTANCE_METERS` | 3.0 m | Starts earlier, on poorer range estimates | Starts later, with a sharper slide |
+| `MIN_DRIVER_METERS_PER_SECOND` | 0.3 m/s | No help while creeping | Helps even when the driver is lining up by hand |
+| `CLOSE_METERS` | 0.20 m | A softer last few centimeters | A sharper correction right at the piece |
+| `SWITCH_RADIANS` | 10° | Stays with a piece longer | Swaps between two pieces more readily |
+| `SAME_PIECE_METERS` | 0.25 m | Tolerates a jumpier piece estimate | Loses its piece when the estimate moves |
+
+What eagerness does, for a piece 25 cm off at 3 m/s in the simulator:
+
+| Eagerness | Lined up | Most the travel turns |
+| --- | --- | --- |
+| 1.0 | only on arrival | 7° |
+| 1.5 | a little early | 9° |
+| 2.0 | earlier | 12° |
+| 3.0 | much earlier | 17° |
+
+## What to log
+
+`IntakeAssist` publishes under `IntakeAssist/`.
+
+| Entry | What it tells you |
+| --- | --- |
+| `HasPiece`, `Piece` | Whether it is helping, and with which piece |
+| `Driver` | What the sticks asked for |
+| `Nudge` | The sideways velocity it added |
+| `Wanted` | The driver's velocity after the turn, before the limiter |
+| `Commanded` | What was sent |
+
+Reading a log:
+
+- **`Piece` flips between two positions.** Raise `SWITCH_RADIANS`, or the [piece filter](/robot/piece-tracking/)
+  is splitting one piece into two.
+- **`Nudge` is at the cap for most of an approach.** The driver is aiming well off the piece. That is their
+  choice; do not raise `ASSIST_RATIO` to chase it.
+- **The driver says the robot steers itself.** Lower `EAGERNESS` first.
+
+## What it does not do
+
+- **It does not take over.** The nudge is a share of the driver's speed. No stick, no motion.
+- **It does not turn the robot.** The intake has to be facing roughly the right way already.
+- **It does not avoid anything.** Not walls, not other robots.
+
+## More
+
+- [Tracking game pieces](/robot/piece-tracking/): where the pieces come from.
+- [Rails](/robot/rails/): the assist that takes one direction over completely.
+- [The output limiter](/concepts/output-limiter/): what the result goes through.

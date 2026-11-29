@@ -118,24 +118,60 @@ class DriveToPoseTest {
     Pose2d mapGoal = mapTag.transformBy(tagToGoal);
     Pose2d realGoal = realTag.transformBy(tagToGoal);
     Bot bot = new Bot(new Pose2d(0.0, 0.4, new Rotation2d(0.0)));
-    TagGoal tag = new TagGoal(tagToGoal);
+    // The robot's own tag filter, stood in for here: the average of the sightings, locked after three.
+    double[] sum = new double[2];
+    int[] sightings = {0};
     PathCommand cmd = bot.myelin(dir).driveToMeasured(() -> mapGoal)
-        .withMovingGoal(() -> tag.fieldGoal(bot.pose, bot.pose)) // odometry and the field pose agree here
-        .finishWhen(tag::hasLock);
+        .withMovingGoal(() -> sightings[0] < 3 ? Optional.empty() : Optional.of(new Pose2d(
+            sum[0] / sightings[0], sum[1] / sightings[0], realTag.getRotation()).transformBy(tagToGoal)))
+        .finishWhen(() -> sightings[0] >= 3);
     java.util.Random noise = new java.util.Random(12);
     double seconds = bot.run(cmd, 8.0, () -> {
       Pose2d seen = realTag.relativeTo(bot.pose);
       double distance = seen.getTranslation().getNorm();
       if (distance < 2.0) { // the camera sees the tag from 2 m in, a few millimetres off each frame
         double sigma = 0.005 + 0.01 * distance * distance;
-        tag.add(new Pose2d(seen.getX() + sigma * noise.nextGaussian(), seen.getY() + sigma * noise.nextGaussian(),
-            seen.getRotation()), bot.pose, bot.t);
+        Pose2d onField = bot.pose.transformBy(new Transform2d(new Translation2d(
+            seen.getX() + sigma * noise.nextGaussian(), seen.getY() + sigma * noise.nextGaussian()),
+            seen.getRotation()));
+        sum[0] += onField.getX();
+        sum[1] += onField.getY();
+        sightings[0]++;
       }
     });
     assertFalse(bot.running(cmd), "finished (" + seconds + " s)");
-    assertTrue(tag.hasLock());
+    assertTrue(sightings[0] >= 3);
     assertEquals(0.0, bot.distanceTo(realGoal), 0.03, "on the spot measured from the tag");
     assertTrue(bot.distanceTo(mapGoal) > 0.05, "which is not the field map's");
-    assertEquals(Optional.empty(), new TagGoal(tagToGoal).fieldGoal(bot.pose, bot.pose));
+  }
+
+  /** Robot code can take every loop of a running path, to log it its own way. */
+  @Test
+  void theStatusListenerSeesEveryLoopOfTheDrive(@TempDir File dir) {
+    Pose2d goal = new Pose2d(2.0, 1.0, new Rotation2d(0.0));
+    Bot bot = new Bot(new Pose2d(0.0, 0.0, new Rotation2d(0.0)));
+    java.util.List<PathStatus> seen = new java.util.ArrayList<>();
+    PathCommand cmd = bot.myelin(dir).withStatusListener(seen::add).driveTo(goal);
+    bot.run(cmd, 8.0);
+    assertFalse(bot.running(cmd));
+    assertTrue(seen.size() > 20, "a status each loop: " + seen.size());
+    PathStatus last = seen.get(seen.size() - 1);
+    assertEquals(0.0, last.remainingMeters(), 0.03);
+    assertEquals(goal.getX(), last.goal().getX(), 1e-9);
+    assertEquals(goal.getY(), last.goal().getY(), 1e-9);
+    assertTrue(seen.get(0).remainingMeters() > 2.0, "and the first is from the start");
+    assertTrue(seen.stream().anyMatch(s -> s.phase().equals("TRACKING")));
+  }
+
+  /** robot.json's "follower" section is where the settings start; the editor reads the same section. */
+  @Test
+  void theRobotFilesFollowerSectionSetsTheSettings(@TempDir File dir) throws java.io.IOException {
+    java.nio.file.Files.writeString(new File(dir, "robot.json").toPath(),
+        "{\"massKg\": 60, \"follower\": {\"easeInPerSecond\": 8.0, \"settleSeconds\": 0.25}}");
+    Myelin myelin = new Bot(new Pose2d()).myelinWithField(dir);
+    assertEquals(8.0, myelin.settings().easeInPerSecond());
+    assertEquals(0.25, myelin.settings().settleSeconds());
+    assertEquals(0.05, myelin.settings().latencySeconds(), "the rest are the defaults");
+    assertEquals(6.0, myelin.withSettings(s -> s.easeInPerSecond(6.0)).settings().easeInPerSecond(), "and code can still override");
   }
 }

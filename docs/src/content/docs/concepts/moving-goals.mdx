@@ -32,13 +32,13 @@ because if the condition never becomes true, the path never finishes.
 ## Filter the goal first
 
 A raw camera estimate jitters by a centimeter or two each frame, and the follower does not average it. Bind a
-goal that is already filtered, as [`TagGoal`](/reference/myelin/taggoal/) does.
+goal that is already filtered. The filter is robot code: [Aligning on a tag](/robot/tag-alignment/) walks through one.
 
 ```java
-// TagGoal filters the sightings, and gives no goal until a few of them agree
+// tracker is the robot's own tag filter: it gives no goal until a few sightings agree
 Command align = myelin.driveToMeasured(() -> mapGoal)
-    .withMovingGoal(() -> reefTag.fieldGoal(drive.getOdometryPose(), drive.getPose()))
-    .finishWhen(() -> reefTag.hasLock());
+    .withMovingGoal(tracker::getFieldGoal)
+    .finishWhen(tracker::hasLock);
 ```
 
 :::caution

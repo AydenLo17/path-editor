@@ -83,6 +83,24 @@ Three plots answer most questions.
 scalar entries instead.
 :::
 
+## Log it your own way
+
+The library publishes with WPILib's `Telemetry`. To log the same numbers through your own logger, for example as
+AdvantageKit outputs that a replay regenerates, take them each loop:
+
+```java
+myelin.withStatusListener(status -> {
+  Logger.recordOutput("Path/" + status.path() + "/CrossTrack", status.crossTrackMeters());
+  Logger.recordOutput("Path/" + status.path() + "/Reference", status.reference());
+});
+```
+
+[`PathStatus`](/reference/myelin/myelin/#options) carries one loop: the path's name, the phase, progress, what is
+left, the cross-track, along-track and heading errors, the measured and planned speed and turn rate, the time
+since the start, and the reference and goal poses. The poses are in the frame your robot's own pose is in.
+
+The library keeps publishing under `/Telemetry/Path/` as well. The editor's live view reads it there.
+
 ## Watch it in the editor
 
 The editor's **Telemetry** page connects to the robot over NetworkTables and draws the live robot, the reference

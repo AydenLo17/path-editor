@@ -122,4 +122,15 @@ final class PathTelemetry {
     table.log("Reference", Conversions.toPose2d(f.reference()), Pose2d.struct);
     table.log("Goal", Conversions.toPose2d(f.goal()), Pose2d.struct);
   }
+
+  /** {@link #log(PathFollower)}, and the same loop handed to the robot's own listener, if it set one. */
+  public void log(PathFollower f, Myelin myelin) {
+    log(f);
+    if (myelin.statusListener != null) {
+      myelin.statusListener.accept(new PathStatus(pathName, f.phase().name(), f.progressMeters(),
+          f.remainingMeters(), f.crossTrackMeters(), f.alongTrackMeters(), f.headingErrorRadians(),
+          f.measuredMetersPerSecond(), f.plannedMetersPerSecond(), f.measuredOmegaRadPerSec(),
+          f.plannedOmegaRadPerSec(), f.elapsedSeconds(), myelin.poseOut(f.reference()), myelin.poseOut(f.goal())));
+    }
+  }
 }

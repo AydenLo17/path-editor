@@ -37,11 +37,9 @@ if (byHand.start(now, pose, velocity)) {
 
 | Constant | What it is |
 | --- | --- |
-| `DEFAULT_REPLAN_METERS` | `0.20` meters. The default for `replanAbove`: re-plan when further than this off the path |
-| `REPLAN_COOLDOWN_SECONDS` | `0.5` seconds. At most one off-the-path re-plan per this long |
 | `WIDE_DETOUR_RATIO` | `1.15`. The wider-margin route is used only when it is at most this many times as long as the main one |
-| `GOAL_REPLAN_METERS` | `0.10` meters. A moving goal further than this from the goal the path was planned to causes a re-plan |
-| `GOAL_REPLAN_COOLDOWN_SECONDS` | `0.2` seconds. At most one moving-goal re-plan per this long |
+
+When it plans again is in the [`FollowerConfig`](/reference/follow/followerconfig/) it is given: `replanMeters` (0.20 m, the starting value for `replanAbove`), `replanCooldownSeconds` (0.5 s), `goalReplanMeters` (0.10 m) and `goalReplanCooldownSeconds` (0.2 s).
 
 ## Constructors
 
@@ -80,8 +78,8 @@ Before stepping the follower, `step` re-plans if the run has not finished and an
 
 | Cause | All of these hold |
 | --- | --- |
-| Off the path | The follower is tracking, the cross-track error is above the `replanAbove` distance, and `REPLAN_COOLDOWN_SECONDS` have passed since the last plan |
-| The goal moved | There is a moving goal, the follower is tracking, the goal is more than `GOAL_REPLAN_METERS` from the goal the path was planned to, and `GOAL_REPLAN_COOLDOWN_SECONDS` have passed since the last plan |
+| Off the path | The follower is tracking, the cross-track error is above the `replanAbove` distance, and `replanCooldownSeconds` have passed since the last plan |
+| The goal moved | There is a moving goal, the follower is tracking, the goal is more than `goalReplanMeters` from the goal the path was planned to, and `GOAL_REPLAN_COOLDOWN_SECONDS` have passed since the last plan |
 | You asked | `requestReplan()` was called |
 
 ## Reading the run

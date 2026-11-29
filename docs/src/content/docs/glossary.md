@@ -70,15 +70,15 @@ Each entry links to the page that explains it in full.
 | **Tolerance** | How close to the goal counts as finished. 2 cm and 1° by default. |
 | **Settled** | Inside the tolerance, slower than 5 cm/s, for 0.1 s. |
 | **Moving goal** | An end of a path tied to a pose that robot code supplies each loop. [Moving goals](/guides/moving-goals/) |
-| **Lock** | A filter has seen enough agreeing sightings to trust its estimate. [The tag filter](/concepts/tag-filter/) |
+| **Lock** | A filter has seen enough agreeing sightings to trust its estimate. [Aligning on a tag](/robot/tag-alignment/) |
 
 ## Driver assists
 
 | Word | Meaning |
 | --- | --- |
-| **Rail** | A line on the field the robot is held to while the driver drives along it. [Rails](/guides/rails/) |
+| **Rail** | A line on the field the robot is held to while the driver drives along it. [Rails](/robot/rails/) |
 | **Pull-in** | How fast a rail pulls the robot onto its line, as a share of the driver's speed along it. |
-| **Intake assist** | A sideways nudge that lines the intake up on the piece the driver is heading for. [Intake assist](/guides/intake-assist/) |
+| **Intake assist** | A sideways nudge that lines the intake up on the piece the driver is heading for. [Intake assist](/robot/intake-assist/) |
 | **Eagerness** | How much sooner than "just in time" the intake assist lines up. |
 
 ## WPILib and the project

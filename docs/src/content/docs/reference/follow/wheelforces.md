@@ -48,7 +48,7 @@ double[] forcesY = f[1];   // newtons along the field's y, one per module
 
 | Input or result | Meaning |
 | --- | --- |
-| `acceleration` | A `FieldSpeeds` used one derivative up: m/s² along the field's x and y, and rad/s² of spin. It is what [`PathFollower.commandedAcceleration()`](/reference/follow/pathfollower/), [`RailFollower.commandedAcceleration()`](/reference/follow/railfollower/) and [`OutputLimiter.acceleration()`](/reference/follow/outputlimiter/) return. |
+| `acceleration` | A `FieldSpeeds` used one derivative up: m/s² along the field's x and y, and rad/s² of spin. It is what [`PathFollower.commandedAcceleration()`](/reference/follow/pathfollower/), a robot's own rail and [`OutputLimiter.acceleration()`](/reference/follow/outputlimiter/) return. |
 | `[0]` | The force along the field's x for each module, in newtons, in the order given to the constructor. |
 | `[1]` | The force along the field's y for each module, in newtons, in the same order. |
 

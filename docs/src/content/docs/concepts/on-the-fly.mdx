@@ -61,8 +61,8 @@ it on red and sends the robot to the wrong end of the field.
 | Wide margin | 0.15 | m | Tried first, where the field has room |
 | Main margin | 0.05 | m | Used where the wide one has no route or a long detour |
 | Wide route limit | 1.15 | times the main route | Longer than this and the main plan is used |
-| `OnTheFly.DEFAULT_REPLAN_METERS` | 0.20 | m | Off-path threshold |
-| Goal-moved threshold | 0.10 | m | Plans the whole path again |
+| `replanMeters` | 0.20 | m | Off-path threshold, a [follower setting](/reference/follow/followerconfig/) |
+| `goalReplanMeters` | 0.10 | m | Goal-moved threshold: plans the whole path again. A follower setting |
 | `onTheFlyMaxMetersPerSecond` | 4 | m/s | Speed cap, a key in `robot.json` |
 | `onTheFlyMaxMetersPerSecondSquared` | 6 | m/s² | Cap for speeding up and slowing down, a key in `robot.json` |
 | Approach length | 0.5 | m | Plus the braking distance from the end speed |

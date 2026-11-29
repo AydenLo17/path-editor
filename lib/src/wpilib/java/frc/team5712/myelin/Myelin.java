@@ -63,6 +63,7 @@ public final class Myelin {
   DoubleSupplier clock = Timer::getTimestamp;
   BooleanSupplier isRed;
   Supplier<String> footprint;
+  Consumer<PathStatus> statusListener;
   /** The field's size when poses are written from the blue corner; NaN when they are written from the centre. */
   double cornerLength = Double.NaN;
   double cornerWidth = Double.NaN;
@@ -79,7 +80,7 @@ public final class Myelin {
     this.pose = pose;
     this.fieldVelocity = fieldVelocity;
     this.output = new DriveOutput(fieldOutput);
-    this.settings = FollowerConfig.defaults(library.robot());
+    this.settings = library.followerSettings();
   }
 
   /**
@@ -161,6 +162,17 @@ public final class Myelin {
   /** Replaces the clock (default {@code Timer.getTimestamp()}), e.g. for tests or replay. */
   public Myelin withClock(DoubleSupplier seconds) {
     this.clock = seconds;
+    return this;
+  }
+
+  /**
+   * Hands every loop of every running path to {@code listener}, for robot code that logs its own way: e.g.
+   * {@code withStatusListener(s -> Logger.recordOutput("Path/CrossTrack", s.crossTrackMeters()))} makes them
+   * AdvantageKit outputs that a replay regenerates. The library still publishes the same numbers under {@code
+   * /Telemetry/Path/<name>/} (the editor's live view reads them there).
+   */
+  public Myelin withStatusListener(Consumer<PathStatus> listener) {
+    this.statusListener = listener;
     return this;
   }
 
@@ -250,8 +262,7 @@ public final class Myelin {
   }
 
   /**
-   * Teleop driving at the limits the paths use: the sticks through the limiter, held to a {@link Rail}, or
-   * nudged onto a game piece. Make one per command.
+   * Teleop driving at the limits the paths use: the sticks through the limiter. Make one per command.
    */
   public DriverAssist driverAssist() {
     return new DriverAssist(this);

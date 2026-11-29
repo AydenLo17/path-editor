@@ -16,11 +16,10 @@ You do not construct one: `follow`, `driveTo`, `driveToMeasured` and `driveToThe
 PathCommand toDepot = myelin.driveTo(Points.DEPOT, Rotation2d.k180deg)
     .withTolerance(0.05, Rotation2d.fromDegrees(2));
 
-// mapGoal is the field map's spot, as the robot measures poses. reefTag is a TagGoal.
-// getOdometryPose and getPose are your own drivetrain's methods. See /start/drivetrain/.
+// mapGoal is the field map's spot, as the robot measures poses. tracker is the robot's own tag filter (/robot/tag-alignment/).
 PathCommand align = myelin.driveToMeasured(() -> mapGoal)
-    .withMovingGoal(() -> reefTag.fieldGoal(drive.getOdometryPose(), drive.getPose()))
-    .finishWhen(() -> reefTag.hasLock());   // not done until the tag was really seen
+    .withMovingGoal(tracker::getFieldGoal)
+    .finishWhen(tracker::hasLock);   // not done until the tag was really seen
 ```
 
 ## Options
@@ -29,7 +28,7 @@ Each returns the same command, so they chain. Set them when you build the comman
 
 | Method | Default | What it does |
 | --- | --- | --- |
-| `withMovingGoal(Supplier<Optional<Pose2d>> goal)` | none | The end of the path follows this goal: a pose as the robot measures it, in the frame of the robot's own pose, never turned for red. Read every loop, and an empty value keeps the last goal. Give it a goal that is already filtered, such as a [`TagGoal`](/reference/myelin/taggoal/). |
+| `withMovingGoal(Supplier<Optional<Pose2d>> goal)` | none | The end of the path follows this goal: a pose as the robot measures it, in the frame of the robot's own pose, never turned for red. Read every loop, and an empty value keeps the last goal. Give it a goal that is already filtered, such as the one in [Aligning on a tag](/robot/tag-alignment/). |
 | `finishWhen(BooleanSupplier ready)` | none | The robot drives to the end and holds it, and the command does not finish until `ready` returns `true`. A path with a rolling end ignores it. |
 | `withTolerance(double meters, Rotation2d heading)` | 0.02 m and 1°, or what `withSettings` set | Finished only once the robot is within `meters` of the goal, within `heading` of its heading, and stopped. |
 | `withFootprint(Supplier<String> footprintName)` | `Myelin.withFootprint`, or `"bumpers"` | A planned path plans with this [footprint](/concepts/footprints/) from `robot.json`. Read once, when the command starts. An unknown name throws `NoSuchElementException` then. It changes nothing on a drawn path. |

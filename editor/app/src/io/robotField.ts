@@ -1,7 +1,17 @@
 // field.json and robot.json: parsing and writing, keeping keys the editor doesn't edit. No editor state
 // here, so the headless tools (tools/optimise.mjs) can load it under Node.
 
-import { extensionsFromJson, fixed5, robotFromJson, robotToJson, turnedMeters, writeJson, type JsonValue } from "../../../core/src/index.ts";
+import {
+  extensionsFromJson,
+  fixed5,
+  FOLLOWER_FILE_KEY,
+  followerOptionsFromRobotFile,
+  robotFromJson,
+  robotToJson,
+  turnedMeters,
+  writeJson,
+  type JsonValue,
+} from "../../../core/src/index.ts";
 import {
   DEFAULT_FIELD,
   DEFAULT_ROBOT_SETTINGS,
@@ -77,6 +87,7 @@ export function parseRobot(text: string): RobotSettings {
     footprints: extensionsFromJson(root.footprints),
     topSpeedShare: num("topSpeedShare", kept),
     speedAt12VoltsMetersPerSecond,
+    follower: followerOptionsFromRobotFile(root[FOLLOWER_FILE_KEY]),
     extra: root,
   });
 }
@@ -91,6 +102,7 @@ const OWN_KEYS = new Set([
   "footprints",
   "topSpeedShare",
   "speedAt12VoltsMetersPerSecond",
+  FOLLOWER_FILE_KEY,
   "tractionRule", // the old second traction rule: there is only the one now
 ]);
 
@@ -110,6 +122,9 @@ export function writeRobot(robot: RobotSettings): string {
   // editor-only (the robot reads maxWheelMetersPerSecond): what the top speed share is of
   root.topSpeedShare = robot.topSpeedShare;
   if (Number.isFinite(robot.speedAt12VoltsMetersPerSecond)) root.speedAt12VoltsMetersPerSecond = robot.speedAt12VoltsMetersPerSecond;
+  // the follower's settings, only the ones that are set (the rest are FollowerConfig's defaults on the robot)
+  const follower = Object.entries(robot.follower).filter(([, v]) => typeof v === "number" && Number.isFinite(v));
+  if (follower.length > 0) root[FOLLOWER_FILE_KEY] = Object.fromEntries(follower) as JsonObject;
   for (const [key, value] of Object.entries(robot.extra as JsonObject)) if (!OWN_KEYS.has(key)) root[key] = value;
   return writeJson(root, fixed5);
 }

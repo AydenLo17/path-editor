@@ -117,6 +117,23 @@ Read by `PlannerConfig.fromRobotFile`. The bumper keys are also read by `Footpri
 - **The `onTheFly` keys do not apply to drawn paths.** A drawn path carries its own maxima in its [path file](/files/path-file/).
 - **The traction limit still applies to both.** An `onTheFlyMaxMetersPerSecondSquared` above it changes nothing.
 
+## follower
+
+An optional section that sets how the path follower drives: its gains, what finished means, and when it plans again. The keys are [`FollowerConfig`](/reference/follow/followerconfig/)'s setting names, and each is optional.
+
+```json
+"follower": {
+  "latencySeconds": 0.06,
+  "easeInPerSecond": 8.0,
+  "settleSeconds": 0.15
+}
+```
+
+- **The robot and the editor both read it.** The robot at boot, and the editor's simulated preview each time it runs. A setting here is the only kind the editor can see.
+- **The editor edits it** on its Settings, Follower page, and writes only the settings that are set.
+- **Angles are in radians**, as the names say (`headingToleranceRadians`, `goalMoveRadians`).
+- **A key that is not a setting, or a value that is not a number, is an error** on the robot at boot and in the editor's preview.
+
 ## footprints
 
 Read by `Footprint.fromRobotFile`. Each entry adds a [Footprint](/reference/core/footprint/) to the list, which always starts with `"bumpers"`: the bumpers plus how much further a mechanism reaches on each side. See [Footprints](/concepts/footprints/).

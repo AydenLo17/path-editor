@@ -82,7 +82,13 @@ export function shoveOf(s: SimSettings): Shove | null {
 }
 
 export function simInput(project: Project, spec: PathSpec, s: SimSettings): SimInput {
-  return { spec, robot: project.robot.config, drive: driveOf(project.settings.simPreview, project.robot.config), shove: shoveOf(s) };
+  return {
+    spec,
+    robot: project.robot.config,
+    drive: driveOf(project.settings.simPreview, project.robot.config),
+    shove: shoveOf(s),
+    follower: project.robot.follower,
+  };
 }
 
 /** Starts feeding the sim worker; returns a stop function. */

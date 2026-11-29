@@ -7,6 +7,7 @@ import {
   makePathSpec,
   makeWaypoint,
   type FieldFrame,
+  type FollowerOptions,
   type FootprintExtension,
   type HeadingMode,
   type PathSpec,
@@ -71,6 +72,11 @@ export interface RobotSettings {
   readonly topSpeedShare: number;
   /** TunerConstants' kSpeedAt12Volts, m/s; NaN = the motor's free speed through the gearing. */
   readonly speedAt12VoltsMetersPerSecond: number;
+  /**
+   * The path follower's settings that differ from its defaults (robot.json's "follower" section, Java's
+   * FollowerConfig.fromRobotFile): the robot reads them at boot and the Sim preview follows with them.
+   */
+  readonly follower: FollowerOptions;
   /** Keys the editor doesn't know, kept on save. */
   readonly extra: Readonly<Record<string, unknown>>;
 }
@@ -194,6 +200,7 @@ export const DEFAULT_ROBOT_SETTINGS: RobotSettings = withTopSpeed({
   footprints: [],
   topSpeedShare: DEFAULT_SHARE,
   speedAt12VoltsMetersPerSecond: Number.NaN,
+  follower: {},
   extra: {},
 });
 

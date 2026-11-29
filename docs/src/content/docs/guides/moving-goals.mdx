@@ -23,36 +23,21 @@ Command grab = myelin.driveTo(guess)                     // or an on-the-fly dri
     .withMovingGoal(() -> vision.pieceIfSeen());
 ```
 
-Filter the goal before you bind it, as `TagGoal` does below. With a raw camera estimate the robot chases its
-noise.
+Filter the goal before you bind it. With a raw camera estimate the robot chases its noise.
 
 ## Align on a tag
 
-A field element can be a few centimeters from where the field map says. `TagGoal` measures the stopping spot from
-the tag the camera sees, and filters the sightings for you.
+A field element can be a few centimeters from where the field map says. Measure the stopping spot from the tag
+the camera sees. The filter that does it is robot code, because its numbers depend on your cameras:
+[Aligning on a tag](/robot/tag-alignment/) walks through one. The library's part is the command.
 
 ```java
-// 1. Where to stop, in the tag's own frame: +X out of its face, +Y to its left.
-//    45 cm out, facing the tag.
-TagGoal reefTag = new TagGoal(new Transform2d(0.45, 0.0, Rotation2d.k180deg));
-
-// 2. Every camera frame that shows the tag. Returns false if it skipped the sighting.
-//    tagInRobot: the tag as the camera saw it, in the robot's frame, corrections applied.
-//    odometryAtCapture: the wheel-only pose when the picture was taken.
-reefTag.add(tagInRobot, odometryAtCapture, now);
-
-// 3. The command: set off for the map's spot, then follow the measured one.
+// tracker is the robot's own tag filter. Set off for the map's spot, then follow the measured one.
 Command align = myelin.driveToMeasured(() -> mapGoal)
-    .withMovingGoal(() -> reefTag.fieldGoal(drive.getOdometryPose(), drive.getPose()))  // empty until locked
-    .finishWhen(() -> reefTag.hasLock())                                                // not done on the map's guess
+    .withMovingGoal(tracker::getFieldGoal)             // empty until locked: the first goal is kept
+    .finishWhen(tracker::hasLock)                      // not done on the map's guess
     .withTolerance(0.02, Rotation2d.fromDegrees(1));
 ```
-
-:::caution
-`odometryAtCapture` is the **wheel-only** pose, the one vision never corrects, at the time of the photo. Your
-drivetrain has to keep a short history of it. See
-[What your drivetrain provides](/start/drivetrain/#optional-extras).
-:::
 
 :::caution
 A command with `finishWhen` never finishes if the condition never comes true. Give it a timeout.
@@ -68,14 +53,13 @@ A command with `finishWhen` never finishes if the condition never comes true. Gi
 
 ## Good to know
 
-- **Call `reefTag.reset()`** when a new approach starts, so an old estimate is not reused.
-- **`hasLock()`** is true once three sightings agree. One that disagrees is skipped.
 - **A drawn path's re-planned piece knows nothing about obstacles.** Use an on-the-fly drive for a goal that might
   move round one.
-- **Your code keeps the camera.** It reads it, picks the tag, and rejects a frame that is too old or ambiguous.
-- **The filter's noise numbers came from one robot's cameras.** Watch a still tag in a log before trusting 2 cm.
+- **Your code keeps the camera and the filter.** It reads the frames, rejects the poor ones and decides when the
+  goal can be trusted.
 
 ## More
 
-- [Moving goals](/concepts/moving-goals/) and [The tag filter](/concepts/tag-filter/): what happens inside.
-- [TagGoal](/reference/myelin/taggoal/) and [PathCommand](/reference/myelin/pathcommand/).
+- [Moving goals](/concepts/moving-goals/): what happens inside the library.
+- [Aligning on a tag](/robot/tag-alignment/): the filter, in robot code.
+- [PathCommand](/reference/myelin/pathcommand/).

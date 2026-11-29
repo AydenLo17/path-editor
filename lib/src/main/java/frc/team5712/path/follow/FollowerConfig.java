@@ -1,11 +1,22 @@
 package frc.team5712.path.follow;
 
+import frc.team5712.path.core.PathFile;
 import frc.team5712.path.core.RobotConfig;
+import java.util.Map;
 
 /**
- * The settings a team may change for {@link PathFollower}; everything else is a named constant in the
- * follower. The defaults come from DriveToPose and the bench: read the plan 50 ms ahead, P 5 across the path
- * and on heading, brake at the robot's traction limit, and finish within 2 cm and 1°.
+ * The settings a team may change for {@link PathFollower}. The defaults come from DriveToPose and the bench:
+ * read the plan 50 ms ahead, P 5 across the path and on heading, brake at the robot's traction limit, and finish
+ * within 2 cm and 1°.
+ *
+ * <p><b>One place for them:</b> the optional {@code "follower"} section of {@code deploy/paths/robot.json}, with
+ * these names as its keys ({@link #fromRobotFile}). The robot reads it at boot and the editor's simulated
+ * preview reads the same file, so what the editor shows is what the robot will do. A setting changed in code
+ * instead ({@code myelin.withSettings}) is the robot's alone: the editor cannot see it.
+ *
+ * <pre>
+ * "follower": { "easeInPerSecond": 8.0, "latencySeconds": 0.07 }
+ * </pre>
  *
  * <p>The spin limits are the robot's: {@link RobotConfig#maxAngularRadPerSec} and {@link
  * RobotConfig#maxAngularRadPerSecSquared} (AccelerationLimiter's ANGULAR_ACCEL), or 540°/s and 720°/s² when
@@ -23,7 +34,20 @@ import frc.team5712.path.core.RobotConfig;
  * @param easeInPerSecond DriveToPose's ease-in line at the finish, m/s per metre left
  * @param headingEaseInPerSecond the same for heading, rad/s per radian left
  * @param positionToleranceMeters finished: this close to the goal ...
- * @param headingToleranceRadians ... and this well turned, and stopped
+ * @param headingToleranceRadians ... and this well turned ...
+ * @param settledMetersPerSecond ... and slower than this ...
+ * @param settleSeconds ... for this long. Raise it if the next command starts while the robot is still rocking
+ * @param finishRadiusMeters within this of a stopping end the follower stops reading the plan and drives
+ *     straight at the goal with the stopping law (DriveToPose's finish)
+ * @param goalMoveMeters a moving goal ({@code bindGoal}) that has moved less than this ...
+ * @param goalMoveRadians ... and turned less than this is taken to be the same goal: the path is not planned
+ *     again. Raise them if a camera's goal has the robot re-planning every loop
+ * @param replanMeters an on-the-fly drive plans again, round the obstacles, when the robot is knocked further
+ *     than this off its path (+∞ = never on its own) ...
+ * @param replanCooldownSeconds ... at most once per this long (the robot needs a moment to get back on)
+ * @param goalReplanMeters an on-the-fly drive plans again when its moving goal is further than this from the goal
+ *     the path was planned to ...
+ * @param goalReplanCooldownSeconds ... at most once per this long
  */
 public record FollowerConfig(
     RobotConfig robot,
@@ -34,11 +58,43 @@ public record FollowerConfig(
     double easeInPerSecond,
     double headingEaseInPerSecond,
     double positionToleranceMeters,
-    double headingToleranceRadians) {
+    double headingToleranceRadians,
+    double settledMetersPerSecond,
+    double settleSeconds,
+    double finishRadiusMeters,
+    double goalMoveMeters,
+    double goalMoveRadians,
+    double replanMeters,
+    double replanCooldownSeconds,
+    double goalReplanMeters,
+    double goalReplanCooldownSeconds) {
+
+  /** The robot file's key for these settings. */
+  public static final String ROBOT_FILE_KEY = "follower";
 
   /** The defaults for a robot. */
   public static FollowerConfig defaults(RobotConfig robot) {
     return builder(robot).build();
+  }
+
+  /**
+   * The defaults, with whatever the robot file's {@code "follower"} section sets ({@code robotFile} is the
+   * parsed {@code robot.json}). A key that is not a setting, or not a number, is an error: a mistyped name
+   * would otherwise be silently ignored.
+   */
+  public static FollowerConfig fromRobotFile(RobotConfig robot, Map<String, Object> robotFile) {
+    Builder b = builder(robot);
+    Object section = robotFile.get(ROBOT_FILE_KEY);
+    if (section == null) {
+      return b.build();
+    }
+    for (Map.Entry<String, Object> e : PathFile.asMap(section, ROBOT_FILE_KEY).entrySet()) {
+      if (!(e.getValue() instanceof Number n) || !b.set(e.getKey(), n.doubleValue())) {
+        throw new IllegalArgumentException("robot.json: \"" + ROBOT_FILE_KEY + "\" has no number setting \""
+            + e.getKey() + "\" (the settings are FollowerConfig's)");
+      }
+    }
+    return b.build();
   }
 
   /** The spin cap: the robot's, or 540°/s (rad/s). */
@@ -70,6 +126,15 @@ public record FollowerConfig(
     b.headingEaseInPerSecond = headingEaseInPerSecond;
     b.positionToleranceMeters = positionToleranceMeters;
     b.headingToleranceRadians = headingToleranceRadians;
+    b.settledMetersPerSecond = settledMetersPerSecond;
+    b.settleSeconds = settleSeconds;
+    b.finishRadiusMeters = finishRadiusMeters;
+    b.goalMoveMeters = goalMoveMeters;
+    b.goalMoveRadians = goalMoveRadians;
+    b.replanMeters = replanMeters;
+    b.replanCooldownSeconds = replanCooldownSeconds;
+    b.goalReplanMeters = goalReplanMeters;
+    b.goalReplanCooldownSeconds = goalReplanCooldownSeconds;
     return b;
   }
 
@@ -84,6 +149,15 @@ public record FollowerConfig(
     private double headingEaseInPerSecond = 5.0;
     private double positionToleranceMeters = 0.02;
     private double headingToleranceRadians = Math.toRadians(1.0);
+    private double settledMetersPerSecond = 0.05;
+    private double settleSeconds = 0.1;
+    private double finishRadiusMeters = 0.3;
+    private double goalMoveMeters = 0.02;
+    private double goalMoveRadians = Math.toRadians(2.0);
+    private double replanMeters = 0.20;
+    private double replanCooldownSeconds = 0.5;
+    private double goalReplanMeters = 0.10;
+    private double goalReplanCooldownSeconds = 0.2;
 
     private Builder(RobotConfig robot) {
       this.robot = robot;
@@ -97,10 +171,19 @@ public record FollowerConfig(
     public Builder headingEaseInPerSecond(double v) { headingEaseInPerSecond = v; return this; }
     public Builder positionToleranceMeters(double v) { positionToleranceMeters = v; return this; }
     public Builder headingToleranceRadians(double v) { headingToleranceRadians = v; return this; }
+    public Builder settledMetersPerSecond(double v) { settledMetersPerSecond = v; return this; }
+    public Builder settleSeconds(double v) { settleSeconds = v; return this; }
+    public Builder finishRadiusMeters(double v) { finishRadiusMeters = v; return this; }
+    public Builder goalMoveMeters(double v) { goalMoveMeters = v; return this; }
+    public Builder goalMoveRadians(double v) { goalMoveRadians = v; return this; }
+    public Builder replanMeters(double v) { replanMeters = v; return this; }
+    public Builder replanCooldownSeconds(double v) { replanCooldownSeconds = v; return this; }
+    public Builder goalReplanMeters(double v) { goalReplanMeters = v; return this; }
+    public Builder goalReplanCooldownSeconds(double v) { goalReplanCooldownSeconds = v; return this; }
 
     /**
-     * Sets a field by its name (the record component's name), for option maps such as the bench's.
-     * Returns false for an unknown name.
+     * Sets a field by its name (the record component's name), for option maps such as the bench's and the robot
+     * file's. Returns false for an unknown name.
      */
     public boolean set(String name, double v) {
       switch (name) {
@@ -112,6 +195,15 @@ public record FollowerConfig(
         case "headingEaseInPerSecond" -> headingEaseInPerSecond = v;
         case "positionToleranceMeters" -> positionToleranceMeters = v;
         case "headingToleranceRadians" -> headingToleranceRadians = v;
+        case "settledMetersPerSecond" -> settledMetersPerSecond = v;
+        case "settleSeconds" -> settleSeconds = v;
+        case "finishRadiusMeters" -> finishRadiusMeters = v;
+        case "goalMoveMeters" -> goalMoveMeters = v;
+        case "goalMoveRadians" -> goalMoveRadians = v;
+        case "replanMeters" -> replanMeters = v;
+        case "replanCooldownSeconds" -> replanCooldownSeconds = v;
+        case "goalReplanMeters" -> goalReplanMeters = v;
+        case "goalReplanCooldownSeconds" -> goalReplanCooldownSeconds = v;
         default -> {
           return false;
         }
@@ -121,7 +213,9 @@ public record FollowerConfig(
 
     public FollowerConfig build() {
       return new FollowerConfig(robot, latencySeconds, crossTrackKp, headingKp, brakeMetersPerSecondSquared,
-          easeInPerSecond, headingEaseInPerSecond, positionToleranceMeters, headingToleranceRadians);
+          easeInPerSecond, headingEaseInPerSecond, positionToleranceMeters, headingToleranceRadians,
+          settledMetersPerSecond, settleSeconds, finishRadiusMeters, goalMoveMeters, goalMoveRadians, replanMeters,
+          replanCooldownSeconds, goalReplanMeters, goalReplanCooldownSeconds);
     }
   }
 }

@@ -1,10 +1,10 @@
-# Moved out to robot code (2026-11-28, not published)
+# Moved out to robot code (2026-11-28, published as 2027.0.0-alpha-5)
 
 The tag filter, the game-piece filter, the piece assist and the rail are no longer in the library. They are
 numbers a team tunes over a season and wants to log and replay, and a vendordep has to be published again to
 change one. They now live in Precision-Drive's own source, with the same maths and the same defaults, and the
-library's tests for them went with them. The published vendordeps (up to 2027.0.0-alpha-4) still have them; the
-next version will not. Robot code that moved first builds against either.
+library's tests for them went with them. The published vendordeps up to 2027.0.0-alpha-4 still have them;
+alpha-5 does not. Robot code that moved first builds against either.
 
 | Was in the library | Now in Precision-Drive |
 |---|---|
@@ -24,7 +24,7 @@ follower's package-private `HEADING_DEADBAND_RADIANS` (0.3°); the robot's `Rail
 The docs site has a page for each under "In your robot code". Not done yet: the sections below and
 `lib/README.md`'s "Rails and the intake assist" and `TagGoal` notes still describe them as part of the library.
 
-## Settings in one place, and telemetry for robot code (2026-11-28, not published)
+## Settings in one place, and telemetry for robot code (2026-11-28, published as 2027.0.0-alpha-5)
 
 | Was | Now |
 |---|---|

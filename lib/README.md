@@ -166,7 +166,13 @@ vendordep, and WPILib 2027 alpha-7):
 
     https://hemlock5712.github.io/path-editor/vendordep/Myelin.json
 
-Version 2027.0.0-alpha-4 is there since 2026-11-28. alpha-3 (the same day) is the smaller API
+Version 2027.0.0-alpha-5 is there since 2026-11-28. It no longer has the tag filter, the game-piece filter, the
+piece assist or the rail, which are robot code now, so code that calls them does not compile against it
+(lib/MIGRATION.md, top); it reads the follower's settings from `robot.json`'s `"follower"` section, and adds
+`Myelin.withStatusListener`. Precision-Drive's `library-drive` builds against it from the published address and
+passes its 53 tests; the published jar and pom are the built files, byte for byte.
+
+alpha-4 (2026-11-28) stays available, as do the others. alpha-3 (the same day) is the smaller API
 (`frc.team5712.myelin`, lib/MIGRATION.md), which code written for alpha-2 does not compile against; alpha-4 has the
 same API and plans a robot file with no spin limits to the limits the follower applies (`RobotConfig.spinCapRadPerSec`,
 `spinAccelCapRadPerSecSquared`: 540°/s and 720°/s²), where the plan used to take "none given" as no limit and the
@@ -179,6 +185,11 @@ from this repository's `gh-pages` branch. None of them has run on a robot.
 `vendordep/Myelin.json` and `maven-metadata.xml`. Never change a version that is already published: robot
 projects cache it.
 
+**A text file in the maven folder must be committed byte for byte.** Gradle writes the `.pom` with Windows line
+endings and its checksum files are of those bytes; with `core.autocrlf` on, a plain `git add` stores it with
+Unix ones and the published pom no longer matches its checksums. Add the new folder with
+`git -c core.autocrlf=false add` (alpha-5 was; the poms of alpha-1 to alpha-4 were not, and stay as published).
+
 ```
 lib/gradlew -p lib vendordep
 ```
@@ -190,7 +201,7 @@ Myelin.json                                   the file a robot project copies in
 maven/frc/team5712/myelin-java/<version>/     the jar, the sources jar and the pom
 ```
 
-- `-PvendordepVersion=2027.0.0-alpha-4` sets the version (2027.0.0-alpha-1 unless given).
+- `-PvendordepVersion=2027.0.0-alpha-5` sets the version (2027.0.0-alpha-1 unless given).
 - `-PvendordepMavenUrl=<url>` is where `maven/` is served from, written into `Myelin.json`. The default is the
   GitHub Pages address above. To try a build on one machine before publishing it, pass a `file:///` URL to
   `lib/build/vendordep/maven/`.

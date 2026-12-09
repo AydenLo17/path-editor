@@ -76,7 +76,14 @@ export function parseRobot(text: string): RobotSettings {
   const root = JSON.parse(text) as JsonObject;
   const num = (key: string, fallback: number) => (typeof root[key] === "number" ? (root[key] as number) : fallback);
   const config = robotFromJson(root);
-  const speedAt12VoltsMetersPerSecond = num("speedAt12VoltsMetersPerSecond", Number.NaN);
+  const fileSpeedAt12Volts = num("speedAt12VoltsMetersPerSecond", Number.NaN);
+  // A file written by hand, with no share and no 12 V speed, whose wheel-speed cap is above the motor model's top
+  // speed: the cap is the measured one (Tuner X's kSpeedAt12Volts), so take it as the 12 V speed. Lowering it to
+  // the model's would make the robot slower just by opening the file and saving it.
+  const modelTop = topSpeedMetersPerSecond({ config, speedAt12VoltsMetersPerSecond: fileSpeedAt12Volts });
+  const capIsTheTopSpeed =
+    !(fileSpeedAt12Volts > 0) && !("topSpeedShare" in root) && config.maxWheelMetersPerSecond > modelTop;
+  const speedAt12VoltsMetersPerSecond = capIsTheTopSpeed ? config.maxWheelMetersPerSecond : fileSpeedAt12Volts;
   // an older file without a share: a wheel-speed cap it set is kept as its share of the top speed
   const top = topSpeedMetersPerSecond({ config, speedAt12VoltsMetersPerSecond });
   const kept = Number.isFinite(config.maxWheelMetersPerSecond) ? Math.min(1, Math.max(0.05, config.maxWheelMetersPerSecond / top)) : DEFAULT_SHARE;

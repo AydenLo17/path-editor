@@ -33,8 +33,9 @@ and this file when it is empty.
       `Plan` is also a plain list of numbers, which AdvantageScope doesn't draw.
 - [ ] **The on-the-fly limit's default is still 6 m/s²** when a robot file has no
       `onTheFlyMaxMetersPerSecondSquared` (the bench's on-the-fly comparison and the plan fixtures are at 6;
-      Precision-Drive sets 9). The editor's code never names the key: check that it survives the editor
-      rewriting `robot.json`, and add it to the editor's robot settings.
+      Precision-Drive sets 9). The editor keeps the key when it saves (checked 2026-12-09, `io.test.ts`), but has
+      no field for it, so it can only be set by editing `robot.json`: add it, and `onTheFlyMaxMetersPerSecond`, to
+      the editor's robot settings.
 - [ ] **The vendordep doesn't say it needs Commands v3.** The published `Myelin.json` has no `requires` entry.
       Not checked: whether GradleRIO alpha-7 handles one, and installing through the WPILib VS Code "Manage Vendor
       Libraries" command rather than by copying the file.

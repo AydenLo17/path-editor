@@ -82,6 +82,13 @@ public final class PathFollower {
   static final double STOP_DEADBAND_METERS = 0.003;
   static final double HEADING_DEADBAND_RADIANS = Math.toRadians(0.3);
 
+  /**
+   * Once inside a deadband the finish holds still until the robot drifts out past this share of the finish
+   * tolerance. Correcting every millimetre turns the swerve modules a new way each loop, and a module still
+   * turning pushes the robot off again: in CTRE's swerve sim that grew into a ±4° heading swing that never settled.
+   */
+  static final double HOLD_SHARE_OF_TOLERANCE = 0.5;
+
   /** Progress faster than this (m/s) is a jump (a shove, a re-projection), not motion. */
   private static final double MAX_PROGRESS_RATE = 8.0;
 
@@ -121,6 +128,8 @@ public final class PathFollower {
   private double measuredSpeed = Double.NaN;
   private double measuredOmega = Double.NaN;
   private double settledSince = Double.NaN;
+  private boolean holdingPosition; // stopped on the goal: see HOLD_SHARE_OF_TOLERANCE
+  private boolean holdingHeading;
   private double crossTrack;
   private double refX;
   private double refY;
@@ -240,6 +249,8 @@ public final class PathFollower {
     measuredSpeed = Double.NaN;
     measuredOmega = Double.NaN;
     settledSince = Double.NaN;
+    holdingPosition = false;
+    holdingHeading = false;
     planAx = 0.0;
     planAy = 0.0;
     planAlpha = 0.0;
@@ -458,11 +469,17 @@ public final class PathFollower {
     double ex = goal.xMeters() - pose.xMeters();
     double ey = goal.yMeters() - pose.yMeters();
     double d = Math.sqrt(ex * ex + ey * ey);
-    double speed = StoppingLaw.speed(d, limiter.speed(), cfg.brakeDecel(), cfg.latencySeconds(),
-        active.spec().maxMetersPerSecond(), cfg.easeInPerSecond(), STOP_DEADBAND_METERS);
     double headingError = Angles.wrap(goal.headingRadians() - pose.headingRadians());
+    double positionHold = Math.max(STOP_DEADBAND_METERS, HOLD_SHARE_OF_TOLERANCE * cfg.positionToleranceMeters());
+    double headingHold = Math.max(HEADING_DEADBAND_RADIANS, HOLD_SHARE_OF_TOLERANCE * cfg.headingToleranceRadians());
+    holdingPosition = d < STOP_DEADBAND_METERS || (holdingPosition && d < positionHold);
+    holdingHeading = Math.abs(headingError) < HEADING_DEADBAND_RADIANS
+        || (holdingHeading && Math.abs(headingError) < headingHold);
+    double speed = StoppingLaw.speed(d, limiter.speed(), cfg.brakeDecel(), cfg.latencySeconds(),
+        active.spec().maxMetersPerSecond(), cfg.easeInPerSecond(), holdingPosition ? positionHold : STOP_DEADBAND_METERS);
     double omega = StoppingLaw.spin(headingError, limiter.omega(), cfg.maxAlphaRadPerSecSquared(),
-        cfg.latencySeconds(), cfg.maxOmegaRadPerSec(), cfg.headingEaseInPerSecond(), HEADING_DEADBAND_RADIANS);
+        cfg.latencySeconds(), cfg.maxOmegaRadPerSec(), cfg.headingEaseInPerSecond(),
+        holdingHeading ? headingHold : HEADING_DEADBAND_RADIANS);
     crossTrack = 0.0;
     refX = goal.xMeters();
     refY = goal.yMeters();

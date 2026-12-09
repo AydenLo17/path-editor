@@ -219,6 +219,8 @@ const WINDOW_METERS = 0.5;
 const TERMINAL_TURN_RADIANS = 2.0 * DEG;
 const STOP_DEADBAND_METERS = 0.003;
 const HEADING_DEADBAND_RADIANS = 0.3 * DEG;
+/** Once stopped on the goal, hold still until the robot drifts past this share of the tolerance (PathFollower). */
+const HOLD_SHARE_OF_TOLERANCE = 0.5;
 /** Progress reads no closer to a cusp than this (its tangent is undefined), and steps past it by as much. */
 const CUSP_EDGE_METERS = 1e-3;
 const MAX_PROGRESS_RATE = 8.0;
@@ -256,6 +258,8 @@ export class PathFollower {
   private lastTime = 0;
   private startTime = 0;
   private settledSince = Number.NaN;
+  private holdingPosition = false;
+  private holdingHeading = false;
   private crossTrack = 0;
   private refX = 0;
   private refY = 0;
@@ -315,6 +319,8 @@ export class PathFollower {
     this.lastTime = timeSeconds;
     this.startTime = timeSeconds;
     this.settledSince = Number.NaN;
+    this.holdingPosition = false;
+    this.holdingHeading = false;
     this.phaseNow = "TRACKING";
     this.eventS = this.eventBaseS.slice();
     this.eventFired.fill(false);
@@ -435,11 +441,18 @@ export class PathFollower {
     const ex = goal.xMeters - pose.xMeters;
     const ey = goal.yMeters - pose.yMeters;
     const d = Math.sqrt(ex * ex + ey * ey);
-    const speed = StoppingLaw.speed(d, this.limiter.speed(), brakeDecel(cfg), cfg.latencySeconds,
-      this.active.spec.maxMetersPerSecond, cfg.easeInPerSecond, STOP_DEADBAND_METERS);
     const headingError = wrap(goal.headingRadians - pose.headingRadians);
+    const positionHold = Math.max(STOP_DEADBAND_METERS, HOLD_SHARE_OF_TOLERANCE * cfg.positionToleranceMeters);
+    const headingHold = Math.max(HEADING_DEADBAND_RADIANS, HOLD_SHARE_OF_TOLERANCE * cfg.headingToleranceRadians);
+    this.holdingPosition = d < STOP_DEADBAND_METERS || (this.holdingPosition && d < positionHold);
+    this.holdingHeading = Math.abs(headingError) < HEADING_DEADBAND_RADIANS
+      || (this.holdingHeading && Math.abs(headingError) < headingHold);
+    const speed = StoppingLaw.speed(d, this.limiter.speed(), brakeDecel(cfg), cfg.latencySeconds,
+      this.active.spec.maxMetersPerSecond, cfg.easeInPerSecond,
+      this.holdingPosition ? positionHold : STOP_DEADBAND_METERS);
     const omega = StoppingLaw.spin(headingError, this.limiter.omega, maxAlpha(cfg),
-      cfg.latencySeconds, maxOmega(cfg), cfg.headingEaseInPerSecond, HEADING_DEADBAND_RADIANS);
+      cfg.latencySeconds, maxOmega(cfg), cfg.headingEaseInPerSecond,
+      this.holdingHeading ? headingHold : HEADING_DEADBAND_RADIANS);
     this.crossTrack = 0.0;
     this.refX = goal.xMeters;
     this.refY = goal.yMeters;

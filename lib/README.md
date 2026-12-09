@@ -362,7 +362,8 @@ The other pieces:
 `headingKp`, `brakeMetersPerSecondSquared` (NaN: the traction limit), `easeInPerSecond`,
 `headingEaseInPerSecond`, `positionToleranceMeters` and `headingToleranceRadians`. The spin limits are the robot
 file's. Every other number is a named constant in `PathFollower` (the 0.5 m search window, the 0.3 m and 2°
-finish hand-over, the 3 mm and 0.3° deadbands, settled under 5 cm/s for 0.1 s).
+finish hand-over, the 3 mm and 0.3° deadbands, widened to half the finish tolerance once inside them, settled under
+5 cm/s for 0.1 s).
 `FollowerConfig.Builder.set(name, value)` sets a setting by its name, which is how the bench passes options.
 
 ### Traction: μ 1.5 and tipping
@@ -820,6 +821,15 @@ from the measured speed (no overshoot, 0.36 s, but arrivals up to 0.145 s late: 
 the plan (no change); stop-deadband hysteresis to 6 mm (worse, 64 of 66: the noise crosses 6 mm too). On the
 robot the latency, lag and pose noise are its own, so `latencySeconds` and `easeInPerSecond` are the knobs to
 tune there.
+
+**The hold at the goal.** `SimDrive` has no steering, so the dither above stays a few cm/s. In CTRE's swerve sim
+(the 2027 template, 50 Hz) it did not: each nudge toward a goal a few millimetres away pointed the modules a new
+way, they lagged 40–100° behind their targets and drove 3–6× the asked speed while turning, and that pushed the
+robot back out. It grew into a ±4° heading swing; 12 of 60 pick-up-and-score runs took 5.2–10.3 s instead of
+4.4 s, and one never finished. So once the error is inside a deadband the finish now holds still until it drifts
+past half the finish tolerance (`HOLD_SHARE_OF_TOLERANCE`): 60 of 60 runs in 4.33–4.57 s, worst finish error
+6.2 mm and 0.98° before, 2.5 mm and 0.28° after. The e2e suite still passes 33 of 33, settling in at most
+0.42 s (0.44 s before).
 
 None of these touch the core, so the fixtures are unchanged. The bench's tests pass, but its RESULTS.md numbers
 were measured before these changes and haven't been re-run.

@@ -76,6 +76,7 @@ public and cannot be changed from robot code.
 | `TERMINAL_TURN_RADIANS` | 2° | It waits until the plan has no more than this left to turn. |
 | `STOP_DEADBAND_METERS` | 0.003 m | The finish asks for no speed this close to the goal. |
 | `HEADING_DEADBAND_RADIANS` | 0.3° | The finish asks for no spin this close to the goal heading. |
+| `HOLD_SHARE_OF_TOLERANCE` | 0.5 | Once inside a deadband, the finish holds still until the robot drifts past this share of the finish tolerance (1 cm and 0.5° by default). Correcting every millimetre turns the swerve modules a new way each loop, which pushes the robot off again. |
 | `settledMetersPerSecond` | 0.05 m/s | Finished only when measured slower than this. |
 | `settleSeconds` | 0.1 s | The finish conditions must hold this long. |
 | `ROLLING_LEAD_SECONDS` | 0.3 s | After a rolling start the read-ahead grows over this time. |

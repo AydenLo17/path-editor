@@ -25,7 +25,7 @@ Build Java with `JAVA_HOME=C:/Users/Public/wpilib/2027_alpha7/jdk`.
 
 ## Who uses it
 
-Team 5712's 2027 robot template (Hemlock5712/2027-Template, branch `workshop-template` on AydenLo17's fork)
+Team 5712's 2027 robot template (Hemlock5712/2027-Template, branch `workshop-template-main` on AydenLo17's fork, PR #7)
 loads Myelin as a vendordep: `Drivetrain` builds `Myelin.load(...)` on the logged pose, and its sim tests and
 `replayCheck` drive an editor-drawn path on both alliances. A change to the robot API is checked there too.
 

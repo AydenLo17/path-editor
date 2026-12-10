@@ -33,6 +33,13 @@ export interface FollowerConfig {
   readonly headingEaseInPerSecond: number;
   readonly positionToleranceMeters: number;
   readonly headingToleranceRadians: number;
+  /**
+   * Once stopped on the goal, the finish leaves the robot alone until it is this far off (about 5× the pose's
+   * noise); the width used is holdWidthMeters: at most 0.75× the position tolerance, at least the 3 mm deadband.
+   */
+  readonly holdMeters: number;
+  /** The same for heading (holdWidthRadians). */
+  readonly holdRadians: number;
   /** Finished: also slower than this, for settleSeconds. */
   readonly settledMetersPerSecond: number;
   readonly settleSeconds: number;
@@ -60,6 +67,8 @@ export function followerConfig(robot: RobotConfig, options: Partial<Omit<Followe
     headingEaseInPerSecond: 5.0,
     positionToleranceMeters: 0.02,
     headingToleranceRadians: 1.0 * DEG,
+    holdMeters: 0.015,
+    holdRadians: 0.75 * DEG,
     settledMetersPerSecond: 0.05,
     settleSeconds: 0.1,
     finishRadiusMeters: 0.3,
@@ -219,11 +228,19 @@ const WINDOW_METERS = 0.5;
 const TERMINAL_TURN_RADIANS = 2.0 * DEG;
 const STOP_DEADBAND_METERS = 0.003;
 const HEADING_DEADBAND_RADIANS = 0.3 * DEG;
-/** Once stopped on the goal, hold still until the robot drifts past this share of the tolerance (PathFollower). */
-const HOLD_SHARE_OF_TOLERANCE = 0.5;
-/** ... and never wider than this, however loose the tolerance (PathFollower). */
-const HOLD_MAX_METERS = 0.01;
-const HOLD_MAX_RADIANS = 0.5 * DEG;
+/** The hold is never wider than this share of the finish tolerance (FollowerConfig.HOLD_MAX_SHARE_OF_TOLERANCE). */
+export const HOLD_MAX_SHARE_OF_TOLERANCE = 0.75;
+
+/** The hold in use, m (FollowerConfig.holdWidthMeters): holdMeters, at most 0.75× the tolerance, at least 3 mm. */
+export function holdWidthMeters(cfg: FollowerConfig): number {
+  return Math.max(STOP_DEADBAND_METERS, Math.min(cfg.holdMeters, HOLD_MAX_SHARE_OF_TOLERANCE * cfg.positionToleranceMeters));
+}
+
+/** The same for heading, rad (FollowerConfig.holdWidthRadians). */
+export function holdWidthRadians(cfg: FollowerConfig): number {
+  return Math.max(HEADING_DEADBAND_RADIANS,
+    Math.min(cfg.holdRadians, HOLD_MAX_SHARE_OF_TOLERANCE * cfg.headingToleranceRadians));
+}
 /** Progress reads no closer to a cusp than this (its tangent is undefined), and steps past it by as much. */
 const CUSP_EDGE_METERS = 1e-3;
 const MAX_PROGRESS_RATE = 8.0;
@@ -445,10 +462,10 @@ export class PathFollower {
     const ey = goal.yMeters - pose.yMeters;
     const d = Math.sqrt(ex * ex + ey * ey);
     const headingError = wrap(goal.headingRadians - pose.headingRadians);
-    const positionHold = Math.max(STOP_DEADBAND_METERS,
-      Math.min(HOLD_MAX_METERS, HOLD_SHARE_OF_TOLERANCE * cfg.positionToleranceMeters));
-    const headingHold = Math.max(HEADING_DEADBAND_RADIANS,
-      Math.min(HOLD_MAX_RADIANS, HOLD_SHARE_OF_TOLERANCE * cfg.headingToleranceRadians));
+    const positionHold = holdWidthMeters(cfg);
+    const headingHold = holdWidthRadians(cfg);
+    // (Java also ends the hold when a moving goal moves 3 mm or 0.3° from where it was taken; the port's goal
+    // never moves, so that can't happen here.)
     this.holdingPosition = d < STOP_DEADBAND_METERS || (this.holdingPosition && d < positionHold);
     this.holdingHeading = Math.abs(headingError) < HEADING_DEADBAND_RADIANS
       || (this.holdingHeading && Math.abs(headingError) < headingHold);

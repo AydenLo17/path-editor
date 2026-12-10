@@ -15,8 +15,8 @@ import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 /**
- * The hold at the goal ({@link PathFollower#HOLD_SHARE_OF_TOLERANCE}): once the finish has stopped on the goal it
- * leaves the robot alone until the error passes the hold, then drives back in.
+ * The hold at the goal ({@link FollowerConfig#holdMeters}, 1.5 cm and 0.75° by default): once the finish has stopped
+ * on the goal it leaves the robot alone until the error passes the hold, then drives back in.
  */
 class FinishHoldTest {
   static final RobotConfig ROBOT = RobotConfig.DEFAULT;
@@ -111,7 +111,7 @@ class FinishHoldTest {
   void aShovePastTheHoldIsCorrected() {
     Rig r = new Rig(cfg());
     r.runFor(4.0);
-    r.plant.displace(0.0, 0.015);
+    r.plant.displace(0.0, 0.02); // past the 1.5 cm hold
     r.runFor(1.0);
     assertTrue(r.offGoal() < PathFollower.STOP_DEADBAND_METERS + 5e-4, "back within the deadband: " + r.offGoal());
     assertTrue(!r.asking());
@@ -122,10 +122,10 @@ class FinishHoldTest {
   void headingHoldsTheSameWay() {
     Rig r = new Rig(cfg());
     r.runFor(4.0);
-    r.plant.heading += Math.toRadians(0.4); // inside the 0.5° hold
+    r.plant.heading += Math.toRadians(0.6); // inside the 0.75° hold
     r.runFor(1.0);
-    assertEquals(Math.toRadians(0.4), r.plant.heading - r.end.headingRadians(), Math.toRadians(0.05));
-    r.plant.heading += Math.toRadians(0.4); // 0.8°: past it
+    assertEquals(Math.toRadians(0.6), r.plant.heading - r.end.headingRadians(), Math.toRadians(0.05));
+    r.plant.heading += Math.toRadians(0.4); // 1.0°: past it
     r.runFor(1.0);
     assertTrue(Math.abs(r.plant.heading - r.end.headingRadians()) < PathFollower.HEADING_DEADBAND_RADIANS + 1e-4);
   }
@@ -198,7 +198,7 @@ class FinishHoldTest {
     assertTrue(worst < 0.005, "lagged " + worst * 1000 + " mm");
   }
 
-  /** A loose tolerance doesn't widen the hold past HOLD_MAX_METERS: a 2 cm shove is still corrected at 10 cm. */
+  /** A loose tolerance doesn't widen the hold past holdMeters: a 2 cm shove is still corrected at 10 cm. */
   @Test
   void aLooseToleranceStillCorrectsAShove() {
     Rig r = new Rig(cfg().toBuilder().positionToleranceMeters(0.10).headingToleranceRadians(Math.toRadians(5)).build());
@@ -208,5 +208,56 @@ class FinishHoldTest {
     r.runFor(1.0);
     assertTrue(r.offGoal() < PathFollower.STOP_DEADBAND_METERS + 5e-4, "back on: " + r.offGoal());
     assertTrue(Math.abs(r.plant.heading - r.end.headingRadians()) < PathFollower.HEADING_DEADBAND_RADIANS + 1e-4);
+  }
+
+  /**
+   * A tight tolerance (1 cm, 0.5°) still gets a real hold: 7.5 mm and 0.375°, above the 3 mm and 0.3° deadbands. (Half
+   * the tolerance, as first tried, gave 0.25° for heading: below the deadband, so no heading hold at all.)
+   */
+  @Test
+  void aTightToleranceStillGetsARealHold() {
+    FollowerConfig tight = cfg().toBuilder().positionToleranceMeters(0.01).headingToleranceRadians(Math.toRadians(0.5)).build();
+    assertEquals(0.0075, tight.holdWidthMeters(), 1e-12);
+    assertEquals(Math.toRadians(0.375), tight.holdWidthRadians(), 1e-12);
+    Rig r = new Rig(tight);
+    r.runFor(4.0);
+    r.plant.displace(0, 0.006);
+    r.plant.heading += Math.toRadians(0.35); // past the heading deadband, inside the hold
+    r.runFor(1.0);
+    assertEquals(0.006, r.offGoal(), 0.001, "left alone");
+    assertEquals(Math.toRadians(0.35), r.plant.heading - r.end.headingRadians(), Math.toRadians(0.02), "left alone");
+    assertTrue(!r.asking());
+  }
+
+  /**
+   * Whatever the setting, the hold never reaches the tolerance (above the deadbands, which are the floor), so a robot
+   * holding the goal always counts as on it: a path can't hang holding just outside its finish.
+   */
+  @Test
+  void theHoldNeverReachesTheTolerance() {
+    for (double setting : new double[] {0.0, 0.005, 0.015, 0.05, 1.0}) {
+      for (double tolerance : new double[] {0.0031, 0.005, 0.01, 0.02, 0.1}) {
+        FollowerConfig c = cfg().toBuilder().holdMeters(setting).positionToleranceMeters(tolerance).build();
+        assertTrue(c.holdWidthMeters() < tolerance, setting + " in " + tolerance + ": " + c.holdWidthMeters());
+        assertTrue(c.holdWidthMeters() >= PathFollower.STOP_DEADBAND_METERS);
+      }
+    }
+    for (double degrees : new double[] {0.0, 0.3, 0.75, 2.0, 90.0}) {
+      for (double toleranceDegrees : new double[] {0.31, 0.5, 1.0, 2.0, 10.0}) {
+        FollowerConfig c = cfg().toBuilder().holdRadians(Math.toRadians(degrees))
+            .headingToleranceRadians(Math.toRadians(toleranceDegrees)).build();
+        assertTrue(c.holdWidthRadians() < c.headingToleranceRadians(), degrees + "° in " + toleranceDegrees + "°");
+        assertTrue(c.holdWidthRadians() >= PathFollower.HEADING_DEADBAND_RADIANS);
+      }
+    }
+    // and with a hold set far too wide, a noisy robot still finishes inside its tolerance
+    Rig r = new Rig(cfg().toBuilder().holdMeters(1.0).holdRadians(1.0).build());
+    r.noiseMeters = NOISE_METERS;
+    r.noiseRadians = NOISE_RADIANS;
+    r.runFor(4.0);
+    r.gate[0] = true;
+    r.runFor(4.0);
+    assertTrue(r.follower.isFinished());
+    assertTrue(r.offGoal() < cfg().positionToleranceMeters());
   }
 }

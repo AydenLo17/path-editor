@@ -10,6 +10,7 @@ import frc.team5712.path.core.PathSample;
 import frc.team5712.path.core.Pose;
 import frc.team5712.path.core.RobotConfig;
 import frc.team5712.path.tools.FixturePaths;
+import java.util.Optional;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
@@ -28,6 +29,7 @@ class FinishHoldTest {
     final Path path = Path.build(FixturePaths.straight(), ROBOT);
     final PathSample end = path.sample(path.lengthMeters());
     final boolean[] gate = {false};
+    final Pose[] movingGoal = {null};
     final PathFollower follower;
     final KinematicPlant plant;
     final Random noise = new Random(5);
@@ -37,7 +39,7 @@ class FinishHoldTest {
     FieldSpeeds last = new FieldSpeeds(0, 0, 0);
 
     Rig(FollowerConfig cfg) {
-      follower = new PathFollower(path, cfg).finishWhen(() -> gate[0]);
+      follower = new PathFollower(path, cfg).finishWhen(() -> gate[0]).bindGoal(() -> Optional.ofNullable(movingGoal[0]));
       PathSample start = path.sample(0);
       plant = new KinematicPlant(new Pose(start.xMeters(), start.yMeters(), start.headingRadians()), new FieldSpeeds(0, 0, 0));
       follower.start(0, plant.pose(), plant.velocity(), FieldFrame.BLUE);
@@ -156,5 +158,55 @@ class FinishHoldTest {
     r.runFor(1.0);
     assertEquals(PathFollower.Phase.TERMINAL, r.follower.phase());
     assertTrue(r.offGoal() < PathFollower.STOP_DEADBAND_METERS + 5e-4, "driven back on: " + r.offGoal());
+  }
+
+  /**
+   * DriveToTag: the robot stops on the map's guess, the camera's estimate then firms up a few millimetres over,
+   * and the gate opens. The hold was on the old goal; the robot drives to the new one.
+   */
+  @Test
+  void aGoalRefinedWhileHoldingIsDrivenTo() {
+    for (double by : new double[] {0.004, 0.008}) {
+      Rig r = new Rig(cfg());
+      r.runFor(4.0);
+      Pose refined = new Pose(r.end.xMeters(), r.end.yMeters() + by, r.end.headingRadians());
+      r.movingGoal[0] = refined;
+      r.runFor(1.0);
+      r.gate[0] = true;
+      r.runFor(2.0);
+      assertTrue(r.follower.isFinished());
+      double off = Math.hypot(r.plant.x - refined.xMeters(), r.plant.y - refined.yMeters());
+      assertTrue(off < PathFollower.STOP_DEADBAND_METERS + 5e-4,
+          by * 1000 + " mm refinement: finished " + off * 1000 + " mm off it");
+    }
+  }
+
+  /** A goal creeping at 2 cm/s is followed as closely as without the hold (it lagged up to 10 mm with it). */
+  @Test
+  void aCreepingGoalIsFollowedClosely() {
+    Rig r = new Rig(cfg());
+    r.runFor(4.0);
+    double t0 = r.t;
+    double worst = 0;
+    while (r.t < t0 + 3.0) {
+      r.movingGoal[0] = new Pose(r.end.xMeters(), r.end.yMeters() + 0.02 * (r.t - t0), r.end.headingRadians());
+      r.step();
+      if (r.t > t0 + 0.5) {
+        worst = Math.max(worst, Math.hypot(r.plant.x - r.movingGoal[0].xMeters(), r.plant.y - r.movingGoal[0].yMeters()));
+      }
+    }
+    assertTrue(worst < 0.005, "lagged " + worst * 1000 + " mm");
+  }
+
+  /** A loose tolerance doesn't widen the hold past HOLD_MAX_METERS: a 2 cm shove is still corrected at 10 cm. */
+  @Test
+  void aLooseToleranceStillCorrectsAShove() {
+    Rig r = new Rig(cfg().toBuilder().positionToleranceMeters(0.10).headingToleranceRadians(Math.toRadians(5)).build());
+    r.runFor(4.0);
+    r.plant.displace(0, 0.02);
+    r.plant.heading += Math.toRadians(2);
+    r.runFor(1.0);
+    assertTrue(r.offGoal() < PathFollower.STOP_DEADBAND_METERS + 5e-4, "back on: " + r.offGoal());
+    assertTrue(Math.abs(r.plant.heading - r.end.headingRadians()) < PathFollower.HEADING_DEADBAND_RADIANS + 1e-4);
   }
 }

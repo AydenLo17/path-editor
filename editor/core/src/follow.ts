@@ -221,6 +221,9 @@ const STOP_DEADBAND_METERS = 0.003;
 const HEADING_DEADBAND_RADIANS = 0.3 * DEG;
 /** Once stopped on the goal, hold still until the robot drifts past this share of the tolerance (PathFollower). */
 const HOLD_SHARE_OF_TOLERANCE = 0.5;
+/** ... and never wider than this, however loose the tolerance (PathFollower). */
+const HOLD_MAX_METERS = 0.01;
+const HOLD_MAX_RADIANS = 0.5 * DEG;
 /** Progress reads no closer to a cusp than this (its tangent is undefined), and steps past it by as much. */
 const CUSP_EDGE_METERS = 1e-3;
 const MAX_PROGRESS_RATE = 8.0;
@@ -442,8 +445,10 @@ export class PathFollower {
     const ey = goal.yMeters - pose.yMeters;
     const d = Math.sqrt(ex * ex + ey * ey);
     const headingError = wrap(goal.headingRadians - pose.headingRadians);
-    const positionHold = Math.max(STOP_DEADBAND_METERS, HOLD_SHARE_OF_TOLERANCE * cfg.positionToleranceMeters);
-    const headingHold = Math.max(HEADING_DEADBAND_RADIANS, HOLD_SHARE_OF_TOLERANCE * cfg.headingToleranceRadians);
+    const positionHold = Math.max(STOP_DEADBAND_METERS,
+      Math.min(HOLD_MAX_METERS, HOLD_SHARE_OF_TOLERANCE * cfg.positionToleranceMeters));
+    const headingHold = Math.max(HEADING_DEADBAND_RADIANS,
+      Math.min(HOLD_MAX_RADIANS, HOLD_SHARE_OF_TOLERANCE * cfg.headingToleranceRadians));
     this.holdingPosition = d < STOP_DEADBAND_METERS || (this.holdingPosition && d < positionHold);
     this.holdingHeading = Math.abs(headingError) < HEADING_DEADBAND_RADIANS
       || (this.holdingHeading && Math.abs(headingError) < headingHold);

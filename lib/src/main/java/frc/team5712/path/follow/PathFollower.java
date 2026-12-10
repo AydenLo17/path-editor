@@ -89,6 +89,13 @@ public final class PathFollower {
    */
   static final double HOLD_SHARE_OF_TOLERANCE = 0.5;
 
+  /**
+   * ... and never wider than this, however loose the tolerance. The hold is there to ride out pose noise (a few
+   * millimetres), not to stop correcting: a 10 cm tolerance must not leave a robot 5 cm from where it was put.
+   */
+  static final double HOLD_MAX_METERS = 0.01;
+  static final double HOLD_MAX_RADIANS = Math.toRadians(0.5);
+
   /** Progress faster than this (m/s) is a jump (a shove, a re-projection), not motion. */
   private static final double MAX_PROGRESS_RATE = 8.0;
 
@@ -130,6 +137,7 @@ public final class PathFollower {
   private double settledSince = Double.NaN;
   private boolean holdingPosition; // stopped on the goal: see HOLD_SHARE_OF_TOLERANCE
   private boolean holdingHeading;
+  private Pose heldGoal; // the goal when the hold was taken: a moving goal that leaves it ends the hold
   private double crossTrack;
   private double refX;
   private double refY;
@@ -251,6 +259,7 @@ public final class PathFollower {
     settledSince = Double.NaN;
     holdingPosition = false;
     holdingHeading = false;
+    heldGoal = null;
     planAx = 0.0;
     planAy = 0.0;
     planAlpha = 0.0;
@@ -470,11 +479,25 @@ public final class PathFollower {
     double ey = goal.yMeters() - pose.yMeters();
     double d = Math.sqrt(ex * ex + ey * ey);
     double headingError = Angles.wrap(goal.headingRadians() - pose.headingRadians());
-    double positionHold = Math.max(STOP_DEADBAND_METERS, HOLD_SHARE_OF_TOLERANCE * cfg.positionToleranceMeters());
-    double headingHold = Math.max(HEADING_DEADBAND_RADIANS, HOLD_SHARE_OF_TOLERANCE * cfg.headingToleranceRadians());
+    double positionHold = Math.max(STOP_DEADBAND_METERS,
+        Math.min(HOLD_MAX_METERS, HOLD_SHARE_OF_TOLERANCE * cfg.positionToleranceMeters()));
+    double headingHold = Math.max(HEADING_DEADBAND_RADIANS,
+        Math.min(HOLD_MAX_RADIANS, HOLD_SHARE_OF_TOLERANCE * cfg.headingToleranceRadians()));
+    if (heldGoal != null && (Math.hypot(goal.xMeters() - heldGoal.xMeters(), goal.yMeters() - heldGoal.yMeters())
+        >= STOP_DEADBAND_METERS
+        || Math.abs(Angles.wrap(goal.headingRadians() - heldGoal.headingRadians())) >= HEADING_DEADBAND_RADIANS)) {
+      // the goal has moved (a camera's estimate firming up, a target creeping): the hold was on the old one
+      holdingPosition = false;
+      holdingHeading = false;
+    }
     holdingPosition = d < STOP_DEADBAND_METERS || (holdingPosition && d < positionHold);
     holdingHeading = Math.abs(headingError) < HEADING_DEADBAND_RADIANS
         || (holdingHeading && Math.abs(headingError) < headingHold);
+    if (!holdingPosition && !holdingHeading) {
+      heldGoal = null;
+    } else if (heldGoal == null) {
+      heldGoal = goal;
+    }
     double speed = StoppingLaw.speed(d, limiter.speed(), cfg.brakeDecel(), cfg.latencySeconds(),
         active.spec().maxMetersPerSecond(), cfg.easeInPerSecond(), holdingPosition ? positionHold : STOP_DEADBAND_METERS);
     double omega = StoppingLaw.spin(headingError, limiter.omega(), cfg.maxAlphaRadPerSecSquared(),

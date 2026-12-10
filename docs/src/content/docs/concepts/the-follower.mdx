@@ -70,13 +70,13 @@ public and cannot be changed from robot code.
 | `headingEaseInPerSecond` | 5 rad/s per radian | The same for heading. |
 | `positionToleranceMeters` | 0.02 m | Finished: this close to the goal. |
 | `headingToleranceRadians` | 1° in radians | Finished: this well turned. |
+| `holdMeters`, `holdRadians` | 0.015 m, 0.75° in radians | Once stopped on the goal, the finish leaves the robot alone until it is this far off: about 5× the pose's noise. Never more than 0.75 × the tolerance, never less than the deadbands. Correcting every millimetre of noise turns the swerve modules a new way each loop, which pushes the robot off again. A moving goal that moves 3 mm or 0.3° ends the hold. |
 | `NOMINAL_LOOP_SECONDS` | 0.02 s | The loop time assumed when two steps share a timestamp, and the smallest read-ahead. |
 | `WINDOW_METERS` | 0.5 m | The search window for progress, and the shove threshold. |
 | `finishRadiusMeters` | 0.3 m | `driveToGoal` takes over this far from a stopping end. |
 | `TERMINAL_TURN_RADIANS` | 2° | It waits until the plan has no more than this left to turn. |
 | `STOP_DEADBAND_METERS` | 0.003 m | The finish asks for no speed this close to the goal. |
 | `HEADING_DEADBAND_RADIANS` | 0.3° | The finish asks for no spin this close to the goal heading. |
-| `HOLD_SHARE_OF_TOLERANCE` | 0.5 | Once inside a deadband, the finish holds still until the robot drifts past this share of the finish tolerance (1 cm and 0.5° by default). Correcting every millimetre turns the swerve modules a new way each loop, which pushes the robot off again. |
 | `settledMetersPerSecond` | 0.05 m/s | Finished only when measured slower than this. |
 | `settleSeconds` | 0.1 s | The finish conditions must hold this long. |
 | `ROLLING_LEAD_SECONDS` | 0.3 s | After a rolling start the read-ahead grows over this time. |
